@@ -46,6 +46,16 @@ export 'src/flows.dart'
         FlowRunState,
         UseSenseFlows;
 
+// Human at Address: the address check this phone follows after a Flow's
+// observation step. `configure` runs in native host code (see the README).
+export 'src/address.dart'
+    show
+        AddressError,
+        AddressErrorCode,
+        AddressObservationStatus,
+        AddressOpenResult,
+        UseSenseAddress;
+
 // Headless silent device check for Your KYC: runs next to your own KYC
 // provider's SDK with no UI, no camera and no permission prompt.
 export 'src/device_check.dart'

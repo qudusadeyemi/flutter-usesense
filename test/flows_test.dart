@@ -119,4 +119,44 @@ void main() {
       );
     }
   });
+
+  test('runFlow surfaces awaiting_observation (Human at Address)', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return <String, Object?>{
+        'flowRunId': 'fr_4',
+        'state': 'pending',
+        'outcome': null,
+        'pendingReason': 'awaiting_observation',
+      };
+    });
+
+    final result = await UseSenseFlows.forTesting(channel).runFlow(
+      flowRunId: 'fr_4',
+      sdkToken: 'tok_d',
+    );
+
+    expect(result.state, FlowRunState.pending);
+    expect(result.outcome, isNull);
+    expect(result.pendingReason, FlowRunResult.awaitingObservationReason);
+    expect(result.awaitingObservation, isTrue);
+  });
+
+  test('runFlow without pendingReason (older native SDK) is not awaiting',
+      () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      return <String, Object?>{
+        'flowRunId': 'fr_5',
+        'state': 'completed',
+        'outcome': 'APPROVE',
+      };
+    });
+
+    final result = await UseSenseFlows.forTesting(channel).runFlow(
+      flowRunId: 'fr_5',
+      sdkToken: 'tok_e',
+    );
+
+    expect(result.pendingReason, isNull);
+    expect(result.awaitingObservation, isFalse);
+  });
 }
