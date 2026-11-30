@@ -421,9 +421,11 @@ plugin pins newer ones).
 > **Needs the native SDKs with the address module** (Android `ai.usesense:sdk`
 > 4.18.0 and iOS `UseSenseSDK` 4.16.0 are planned; the exact versions follow the
 > native release). With an older native SDK, which this plugin version still
-> pins, `UseSenseAddress.instance.isAvailable()` is false, `status()` is null and
-> the other calls throw `AddressError(AddressErrorCode.unavailable)`. The native
-> launch lines below compile either way.
+> pins, every `UseSenseAddress` call is a no-op and never throws:
+> `isAvailable()` and `isActive()` are false, `status()` is null, `open()` gives
+> `opened: false`, `setLinkScheme()`, `handleLink()` and `handleNotification()`
+> are false, and `stop()` and `clear()` do nothing. The native launch lines below
+> compile either way.
 
 A Flow with an address observation step confirms that a person lives (or trades)
 at the address they gave: over a few nights the phone notes, now and then and in
@@ -554,9 +556,7 @@ await address.clear();                          // sign-out: forgets everything 
 
 // Reminder links (<your scheme>://prompt?...), for example from app_links:
 await address.setLinkScheme('acmebank');        // if not given to the native configure
-if (await address.handleLink(uri.toString())) {
-  await address.open();                         // iOS takes the link in the background; Android opens it
-}
+await address.handleLink(uri.toString());       // true for this app's link: the progress screen opens
 
 // A tap on one of the module's notifications that opened the app:
 await address.handleNotification();             // opens the progress screen; false otherwise
@@ -569,8 +569,8 @@ await address.handleNotification();             // opens the progress screen; fa
 | `open()` | `UseSenseAddress.open(activity) { status -> }` | `UseSenseAddress.open(from:completion:)` |
 | `stop()` | `UseSenseAddress.stop(context)` | `UseSenseAddress.stop(completion:)` |
 | `clear()` | `UseSenseAddress.clear(context)` | `UseSenseAddress.clear(completion:)` |
-| `setLinkScheme()` | `UseSenseAddress.configure(scheme)` (false when refused) | `UseSenseAddress.configure(deepLinkScheme:apiBaseURL:)` (always true; a refused scheme is logged) |
-| `handleLink()` | `UseSenseAddress.handle(activity, intent, apiBaseUrl)` | `UseSenseAddress.handle(url:)` |
+| `setLinkScheme(scheme, {apiBaseUrl})` | `UseSenseAddress.configure(scheme)` (false when refused) | `UseSenseAddress.configure(deepLinkScheme:apiBaseURL:)`, `apiBaseURL` only when given (always true; a refused scheme is logged) |
+| `handleLink(url, {apiBaseUrl})` | `UseSenseAddress.handle(activity, intent, apiBaseUrl)` | `UseSenseAddress.handle(url:)`, then `open(from:)` (iOS takes the API from `configure`) |
 | `handleNotification()` | `UseSenseAddress.handleNotification(activity's newest intent)` | opens a tap the plugin received (see below) |
 
 On iOS the plugin receives the module's notification taps when your
@@ -579,9 +579,10 @@ opens the progress screen at once; if no screen is up yet it waits for
 `handleNotification()`. Taps on anyone else's notifications are left to your app
 and other plugins.
 
-Errors are `AddressError` with an `AddressErrorCode`: `unavailable` (no address
-module in this build's native SDK), `noActivity`, `invalidArgument`,
-`networkUnavailable` and `tokenInvalid` (iOS `stop`), `unknown`.
+Errors are `AddressError` with an `AddressErrorCode`: `noActivity`,
+`invalidArgument`, `networkUnavailable` and `tokenInvalid` (iOS `stop`),
+`unknown`. A build without the address module is not an error (see the note at
+the top of this section).
 
 The calls travel over their own MethodChannel, `com.usesense.flutter/address`.
 

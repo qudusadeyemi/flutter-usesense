@@ -29,8 +29,13 @@ enum AddressNative {
         )
     }
 
-    static func setLinkScheme(_ scheme: String, apiBaseURL: URL) {
-        UseSenseAddress.configure(deepLinkScheme: scheme, apiBaseURL: apiBaseURL)
+    /// Passes `apiBaseURL` only when the caller gave one.
+    static func setLinkScheme(_ scheme: String, apiBaseURL: URL?) {
+        if let apiBaseURL {
+            UseSenseAddress.configure(deepLinkScheme: scheme, apiBaseURL: apiBaseURL)
+        } else {
+            UseSenseAddress.configure(deepLinkScheme: scheme)
+        }
     }
 
     static func status() -> [String: Any?]? {
@@ -93,7 +98,7 @@ enum AddressNative {
         }
     }
 
-    static func setLinkScheme(_ scheme: String, apiBaseURL: URL) {}
+    static func setLinkScheme(_ scheme: String, apiBaseURL: URL?) {}
     static func status() -> [String: Any?]? { nil }
     static func open(from presenter: UIViewController, completion: @escaping () -> Void) { completion() }
     static func handle(url: URL) -> Bool { false }

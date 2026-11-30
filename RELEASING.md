@@ -88,7 +88,7 @@ is merged while the native SDKs with the address module are not released yet. Th
 pins stay on the released versions until then: never pin an unreleased native
 version. The typed calls into the native module compile only when the pinned
 version carries it (`src/addressOn` on Android, `USESENSE_ADDRESS` on iOS); before
-that, the stubs report `AddressErrorCode.unavailable`.
+that, every address call is a no-op (false, null, `opened: false`).
 
 Planned versions (spec 8.14): **Android `ai.usesense:sdk` 4.18.0, iOS `UseSenseSDK`
 4.16.0, Flutter `usesense_flutter` 2.13.0**. The real numbers follow the native

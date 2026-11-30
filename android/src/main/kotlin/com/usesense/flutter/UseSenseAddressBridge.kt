@@ -17,8 +17,10 @@ import io.flutter.plugin.common.MethodChannel
  * channel method on purpose: it runs in the host's `Application.onCreate`
  * through [UseSenseFlutterAddress] (SDK-41).
  *
- * Error codes: `address_unavailable` (no address module in this build's
- * native SDK), `no_activity`, `invalid_argument`.
+ * Without the address module in this build's native SDK every call is a
+ * no-op: false, null, or `opened: false`, never an error.
+ *
+ * Error codes: `no_activity`, `invalid_argument`.
  */
 class UseSenseAddressBridge(
     private val context: () -> Context?,
@@ -36,6 +38,20 @@ class UseSenseAddressBridge(
     /** The last intent a notification was handled for, so each is handled once. */
     @Volatile private var handledIntent: Intent? = null
 
+    /** The `open` call still waiting for its screen to close. Main thread only. */
+    private var pendingOpen: PendingOpen? = null
+
+    /** One `open` call's channel result, answered once. */
+    private class PendingOpen(private val result: MethodChannel.Result) {
+        private var answered = false
+
+        fun answer(opened: Boolean, status: Map<String, Any?>?) {
+            if (answered) return
+            answered = true
+            result.success(mapOf("opened" to opened, "status" to status))
+        }
+    }
+
     fun onNewIntent(intent: Intent) {
         latestIntent = intent
     }
@@ -47,12 +63,11 @@ class UseSenseAddressBridge(
         }
         val ctx = context()
         if (!native.available) {
+            // No module means no check on this phone: answer as if none runs.
             when (call.method) {
-                // Reading never fails: no module means no check on this phone.
-                "status" -> result.success(null)
-                "isActive" -> result.success(false)
-                "open", "stop", "clear", "setLinkScheme", "handleLink", "handleNotification" ->
-                    result.error(UNAVAILABLE, "This build's native UseSense SDK has no address module", null)
+                "status", "stop", "clear" -> result.success(null)
+                "isActive", "setLinkScheme", "handleLink", "handleNotification" -> result.success(false)
+                "open" -> result.success(mapOf("opened" to false, "status" to null))
                 else -> result.notImplemented()
             }
             return
@@ -108,23 +123,26 @@ class UseSenseAddressBridge(
 
     private fun open(result: MethodChannel.Result) {
         val act = activity() ?: return result.error("no_activity", "No current activity to open from", null)
-        var answered = false
+        // A newer open replaces an earlier one still waiting (its screen was
+        // replaced or never reported a close): answer that one opened false
+        // so its Dart future does not hang.
+        pendingOpen?.answer(false, null)
+        val pending = PendingOpen(result)
+        pendingOpen = pending
         val opened =
             native.open(act) { status ->
                 mainHandler.post {
-                    if (answered) return@post
-                    answered = true
-                    result.success(mapOf("opened" to true, "status" to status))
+                    if (pendingOpen === pending) pendingOpen = null
+                    pending.answer(true, status)
                 }
             }
         if (!opened) {
-            answered = true
-            result.success(mapOf("opened" to false, "status" to null))
+            if (pendingOpen === pending) pendingOpen = null
+            pending.answer(false, null)
         }
     }
 
     companion object {
-        const val UNAVAILABLE = "address_unavailable"
         const val DEFAULT_API_BASE_URL = "https://api.usesense.ai"
     }
 }

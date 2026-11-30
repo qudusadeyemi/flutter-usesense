@@ -9,7 +9,7 @@ import com.usesense.sdk.flows.FlowRunResult
 /**
  * Compiled while the pinned native SDK has no address module (see
  * `addressModuleMinAndroid` in `android/build.gradle.kts`). Nothing runs:
- * the Dart API reports `AddressErrorCode.unavailable`, and `configure` logs
+ * every Dart call is a no-op (false, null, `opened: false`), and `configure` logs
  * once so a host that already added the launch line sees why nothing happens.
  */
 internal object AddressNativeImpl : AddressNative {

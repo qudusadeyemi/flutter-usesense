@@ -153,12 +153,23 @@ void main() {
     expect(await address.setLinkScheme('http'), isFalse);
   });
 
-  test('handleLink sends the URL', () async {
+  test('handleLink sends the URL and the optional base URL', () async {
     answer((_) => true);
     final handled = await address.handleLink('acmebank://prompt?code=abc');
     expect(handled, isTrue);
-    expect(calls.single.method, 'handleLink');
-    expect(calls.single.arguments, {'url': 'acmebank://prompt?code=abc'});
+    expect(
+      await address.handleLink(
+        'acmebank://prompt?code=abc',
+        apiBaseUrl: 'https://staging.api.usesense.ai',
+      ),
+      isTrue,
+    );
+    expect(calls[0].method, 'handleLink');
+    expect(calls[0].arguments, {'url': 'acmebank://prompt?code=abc'});
+    expect(calls[1].arguments, {
+      'url': 'acmebank://prompt?code=abc',
+      'apiBaseUrl': 'https://staging.api.usesense.ai',
+    });
   });
 
   test('handleNotification reads a boolean', () async {
@@ -167,11 +178,44 @@ void main() {
     expect(calls.single.method, 'handleNotification');
   });
 
-  test('a native SDK without the address module throws unavailable', () async {
+  test('a platform without the plugin answers no-ops, never throws', () async {
+    // No mock handler: the channel has no implementation.
+    expect(await address.isAvailable(), isFalse);
+    expect(await address.status(), isNull);
+    expect(await address.isActive(), isFalse);
+    final r = await address.open();
+    expect(r.opened, isFalse);
+    expect(r.status, isNull);
+    await address.stop();
+    await address.clear();
+    expect(await address.setLinkScheme('acmebank'), isFalse);
+    expect(await address.handleLink('acmebank://prompt?code=abc'), isFalse);
+    expect(await address.handleNotification(), isFalse);
+  });
+
+  test('a native bridge without the module answers no-ops', () async {
+    // What both native bridges send when the module is not compiled in.
+    answer((call) {
+      switch (call.method) {
+        case 'open':
+          return <String, Object?>{'opened': false, 'status': null};
+        case 'status':
+        case 'stop':
+        case 'clear':
+          return null;
+      }
+      return false;
+    });
+    expect((await address.open()).opened, isFalse);
+    expect(await address.status(), isNull);
+    expect(await address.handleLink('acmebank://prompt'), isFalse);
+  });
+
+  test('real native errors still throw AddressError', () async {
     answer(
       (_) => throw PlatformException(
-        code: 'address_unavailable',
-        message: 'no address module',
+        code: 'no_activity',
+        message: 'No current activity to open from',
       ),
     );
 
@@ -181,21 +225,7 @@ void main() {
         isA<AddressError>().having(
           (e) => e.code,
           'code',
-          AddressErrorCode.unavailable,
-        ),
-      ),
-    );
-  });
-
-  test('a platform without the plugin throws unavailable', () async {
-    // No mock handler: the channel has no implementation.
-    await expectLater(
-      address.stop(),
-      throwsA(
-        isA<AddressError>().having(
-          (e) => e.code,
-          'code',
-          AddressErrorCode.unavailable,
+          AddressErrorCode.noActivity,
         ),
       ),
     );

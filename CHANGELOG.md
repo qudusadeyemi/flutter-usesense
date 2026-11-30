@@ -9,7 +9,8 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 Human at Address (spec WP 12, 15 and 28). Planned for 2.13.0 with the native
 SDKs that add the address module (Android 4.18.0, iOS 4.16.0 planned; the real
 versions follow the native release). Until those pins are raised this version
-keeps the released native pins and the address calls report `unavailable`.
+keeps the released native pins and the address calls are no-ops (false, null,
+`opened: false`), never errors.
 
 ### Added
 
