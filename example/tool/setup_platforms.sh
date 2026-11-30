@@ -44,8 +44,18 @@ class MainApplication : Application() {
     }
 }
 KOTLIN
-  grep -q 'android:name=".MainApplication"' android/app/src/main/AndroidManifest.xml \
-    || sedi 's/<application/<application android:name=".MainApplication"/' android/app/src/main/AndroidManifest.xml
+  # The template's <application> already names "${applicationName}" (Flutter's
+  # Gradle plugin fills in android.app.Application). A second android:name
+  # fails AAPT ("Attribute android:name redefined"), so replace that value in
+  # place; add the attribute only when the manifest has none.
+  manifest=android/app/src/main/AndroidManifest.xml
+  if ! grep -q 'android:name=".MainApplication"' "$manifest"; then
+    if grep -q 'android:name="\${applicationName}"' "$manifest"; then
+      sedi 's/android:name="\${applicationName}"/android:name=".MainApplication"/' "$manifest"
+    else
+      sedi 's/<application/<application android:name=".MainApplication"/' "$manifest"
+    fi
+  fi
 fi
 
 if [[ "$platforms" == *ios* ]]; then
