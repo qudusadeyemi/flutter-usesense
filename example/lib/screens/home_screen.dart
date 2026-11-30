@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:usesense_flutter/usesense_flutter.dart';
 
 import '../widgets/event_tile.dart';
+import 'address_screen.dart';
 import 'device_check_screen.dart';
 import 'result_screen.dart';
 import 'token_screen.dart';
@@ -240,7 +241,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         _showMessage(
           'Flow ${result.state.name}'
-          '${result.outcome != null ? ' — ${result.outcome!.name}' : ''}',
+          '${result.outcome != null ? ', ${result.outcome!.name}' : ''}'
+          '${result.awaitingObservation ? ', address check set up' : ''}',
         );
       }
     } on FlowError catch (e) {
@@ -434,6 +436,18 @@ class _HomeScreenState extends State<HomeScreen> {
               label: const Text('Run a Flow'),
             ),
             const SizedBox(height: 8),
+            if (AddressScreen.enabled) ...[
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AddressScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.home_work_outlined),
+                label: const Text('Address check (Human at Address)'),
+              ),
+              const SizedBox(height: 8),
+            ],
             OutlinedButton.icon(
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(

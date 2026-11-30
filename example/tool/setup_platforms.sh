@@ -27,6 +27,25 @@ if [[ "$platforms" == *android* ]]; then
     -e 's/embedding.android.FlutterActivity/embedding.android.FlutterFragmentActivity/' \
     -e 's/: FlutterActivity()/: FlutterFragmentActivity()/' {} \;
   find android/app/src/main -name 'MainActivity.kt.bak' -delete
+  # Human at Address (SDK-41): the address module's launch call runs in
+  # Application.onCreate, in native code (README, "Address checks").
+  main_activity=$(find android/app/src/main -name MainActivity.kt | head -1)
+  app_pkg=$(sed -n 's/^package //p' "$main_activity")
+  cat > "$(dirname "$main_activity")/MainApplication.kt" <<KOTLIN
+package $app_pkg
+
+import android.app.Application
+import com.usesense.flutter.UseSenseFlutterAddress
+
+class MainApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        UseSenseFlutterAddress.configure(this)
+    }
+}
+KOTLIN
+  grep -q 'android:name=".MainApplication"' android/app/src/main/AndroidManifest.xml \
+    || sedi 's/<application/<application android:name=".MainApplication"/' android/app/src/main/AndroidManifest.xml
 fi
 
 if [[ "$platforms" == *ios* ]]; then
@@ -48,4 +67,14 @@ if [[ "$platforms" == *ios* ]]; then
   # UseSenseSDK vendors static MediaPipe frameworks.
   sedi "s/use_frameworks!.*/use_frameworks! :linkage => :static/" ios/Podfile
   sedi "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 16.0;/g" ios/Runner.xcodeproj/project.pbxproj
+  # Human at Address (SDK-41): the address module's launch call, in
+  # didFinishLaunching before returning (README, "Address checks").
+  delegate=ios/Runner/AppDelegate.swift
+  if ! grep -q 'UseSenseFlutterAddress.configure' "$delegate"; then
+    sedi 's/^import UIKit$/import UIKit\
+import usesense_flutter/' "$delegate"
+    sedi 's/^\( *\)return super.application(application, didFinishLaunchingWithOptions: launchOptions)$/\1UseSenseFlutterAddress.configure(launchOptions: launchOptions)\
+\1UNUserNotificationCenter.current().delegate = self\
+&/' "$delegate"
+  fi
 fi
