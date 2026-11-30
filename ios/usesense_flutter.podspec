@@ -65,6 +65,46 @@ Pod::Spec.new do |s|
   s.platform         = :ios, '16.0'
   s.swift_version    = '5.9'
 
+  # Human at Address (HaA SDK-40): the first UseSenseSDK release with the
+  # address module (UseSenseAddress). Spec 8.14 plans 4.16.0; set it to the
+  # real version when that release ships (RELEASING.md, "Human at Address
+  # pins"). The plugin's typed address calls compile only under the
+  # USESENSE_ADDRESS condition, set here when the pin above reaches it, so the
+  # plugin builds against an older pinned SDK too. USESENSE_ADDRESS_MODULE=1
+  # (or 0) at `pod install` overrides it, for example to build against a local
+  # candidate of the native SDK.
+  address_module_min_ios = '4.16.0'
+  native_ios_pin = Array(s.attributes_hash.dig('dependencies', 'UseSenseSDK')).join[/\d+\.\d+\.\d+/] || '0.0.0'
+  address_module = case ENV['USESENSE_ADDRESS_MODULE']
+                   when '1', 'true' then true
+                   when '0', 'false' then false
+                   else Gem::Version.new(native_ios_pin) >= Gem::Version.new(address_module_min_ios)
+                   end
+
   # Flutter.framework does not contain a i386 slice.
-  s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386' }
+  xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386' }
+  xcconfig['SWIFT_ACTIVE_COMPILATION_CONDITIONS'] = '$(inherited) USESENSE_ADDRESS' if address_module
+  s.pod_target_xcconfig = xcconfig
+
+  # HaA SDK-41: UseSenseAddress.configure must run in the host's AppDelegate
+  # (didFinishLaunching, before returning). This phase warns, never fails,
+  # when the app's Dart code uses UseSenseAddress but no launch call is found
+  # in ios/Runner. Silence it with USESENSE_SKIP_ADDRESS_SETUP_CHECK=1.
+  s.script_phase = {
+    :name => 'UseSense address setup check',
+    :execution_position => :before_compile,
+    :always_out_of_date => '1',
+    :script => <<-'SCRIPT'
+[ "${USESENSE_SKIP_ADDRESS_SETUP_CHECK:-0}" = "1" ] && exit 0
+host_ios="${PODS_ROOT}/.."
+lib="${host_ios}/../lib"
+runner="${host_ios}/Runner"
+[ -d "$lib" ] && [ -d "$runner" ] || exit 0
+grep -rqs --include='*.dart' 'UseSenseAddress' "$lib" || exit 0
+if ! grep -rqsE --include='*.swift' --include='*.m' 'UseSense(Flutter)?Address[[:space:]]*\.[[:space:]]*configure[[:space:]]*\([[:space:]]*launchOptions|UseSenseFlutterAddress configureWithLaunchOptions' "$runner"; then
+  echo "warning: usesense_flutter: your Dart code uses UseSenseAddress, but no UseSenseFlutterAddress.configure(launchOptions:...) call was found in ios/Runner. Add it to AppDelegate application(_:didFinishLaunchingWithOptions:) before returning, or background address observation does not resume after a relaunch. See the usesense_flutter README, Address checks (Human at Address)."
+fi
+exit 0
+SCRIPT
+  }
 end

@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UserNotifications
 import UseSenseSDK
 
 /// Flutter plugin that bridges Dart calls to the UseSense iOS SDK.
@@ -20,6 +21,10 @@ public class UseSenseFlutterPlugin: NSObject, FlutterPlugin, UseSenseHostApi {
     // Headless silent device check for Your KYC (no UI).
     private var deviceCheckChannel: FlutterMethodChannel?
     private var deviceCheckBridge: UseSenseDeviceCheckBridge?
+
+    // Human at Address (SDK-40): its own channel, not Pigeon.
+    private var addressChannel: FlutterMethodChannel?
+    private var addressBridge: UseSenseAddressBridge?
 
     // MARK: - FlutterPlugin
 
@@ -62,11 +67,39 @@ public class UseSenseFlutterPlugin: NSObject, FlutterPlugin, UseSenseHostApi {
         }
         instance.deviceCheckChannel = deviceCheckChannel
 
+        let addressBridge = UseSenseAddressBridge()
+        instance.addressBridge = addressBridge
+        let addressChannel = FlutterMethodChannel(
+            name: "com.usesense.flutter/address",
+            binaryMessenger: registrar.messenger()
+        )
+        addressChannel.setMethodCallHandler { call, result in
+            addressBridge.handle(call: call, result: result)
+        }
+        instance.addressChannel = addressChannel
+        // Taps on the address module's notifications reach plugins when the
+        // AppDelegate (FlutterAppDelegate) is the UNUserNotificationCenter
+        // delegate.
+        registrar.addApplicationDelegate(instance)
+
         // J2: UseSenseView, the capture embedded in a Flutter screen.
         registrar.register(
             UseSenseViewFactory(messenger: registrar.messenger(), plugin: instance),
             withId: UseSenseViewFactory.viewType
         )
+    }
+
+    // MARK: - UNUserNotificationCenterDelegate (forwarded by FlutterAppDelegate)
+
+    /// Takes only the address module's own notifications; anyone else's is
+    /// left to the app and other plugins (the completion handler is theirs).
+    public func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        guard addressBridge?.didReceive(notificationResponse: response) == true else { return }
+        completionHandler()
     }
 
     private var v4Channel: FlutterMethodChannel?
