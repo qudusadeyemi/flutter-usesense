@@ -4,6 +4,24 @@ All notable changes to `usesense_flutter` will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+Human at Address (spec WP 12, 15 and 28). Planned for 2.13.0 with the native
+SDKs that add the address module (Android 4.18.0, iOS 4.16.0 planned; the real
+versions follow the native release). Until those pins are raised this version
+keeps the released native pins and the address calls report `unavailable`.
+
+### Added
+
+- **`UseSenseAddress`** (SDK-40): `status`, `isActive`, `open`, `stop`, `clear`,
+  `setLinkScheme`, `handleLink`, `handleNotification` and `isAvailable`, over
+  the new `com.usesense.flutter/address` MethodChannel (Pigeon is unchanged).
+- **`FlowRunResult.pendingReason` and `awaitingObservation`**: a Flow with an
+  observation step hands back state `pending` with `awaiting_observation`.
+- **`UseSenseFlutterAddress.configure`** (SDK-41), the native launch call for
+  Android `Application.onCreate` and iOS `didFinishLaunching`, and a build-time
+  warning (Gradle task, CocoaPods script phase) when it is missing.
+
 ## 2.11.1
 
 Found in a device test of 2.11.0 on an iPhone 17 Pro and a Galaxy A03.
