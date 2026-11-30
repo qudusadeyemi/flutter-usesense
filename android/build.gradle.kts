@@ -106,9 +106,10 @@ dependencies {
 // ---------------------------------------------------------------------------
 
 // The first ai.usesense:sdk release with the address module
-// (com.usesense.sdk.address). Spec 8.14 plans 4.18.0; set it to the real
-// version when that release ships (RELEASING.md, "Human at Address pins").
-val addressModuleMinAndroid = "4.18.0"
+// (com.usesense.sdk.address). Set to the next minor after the current pin
+// (4.16.1), so no released version turns it on; the real number follows the
+// native release (RELEASING.md, "Human at Address pins").
+val addressModuleMinAndroid = "4.17.0"
 
 fun versionParts(v: String): List<Int> = v.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
 
@@ -167,14 +168,25 @@ val addressSetupCheck =
             val configureCall = Regex("""UseSense(Flutter)?Address\s*\.\s*configure\s*\(""")
             val callers = sources.filter { configureCall.containsMatchIn(it.readText()) }
             val manifest = File(appSrc, "AndroidManifest.xml")
-            val appClassDeclared =
-                manifest.isFile &&
-                    Regex("""<application[^>]*android:name\s*=""").containsMatchIn(manifest.readText())
+            // flutter create's android:name="${applicationName}" is the plain
+            // android.app.Application filled in by Flutter's Gradle plugin:
+            // no Application class of the app's own.
+            val appName =
+                if (manifest.isFile) {
+                    Regex("""<application\b[^>]*?android:name\s*=\s*"([^"]*)"""")
+                        .find(manifest.readText())?.groupValues?.get(1)
+                } else {
+                    null
+                }
+            val appClassDeclared = !appName.isNullOrBlank() && appName != "${'$'}{applicationName}"
+            // Application, or the FlutterApplication / MultiDexApplication
+            // subclasses hosts often extend.
+            val appBase = """(android\.app\.|io\.flutter\.app\.|androidx\.multidex\.)?(Flutter|MultiDex)?Application"""
             val inApplication =
                 callers.any { f ->
                     val text = f.readText()
-                    Regex(""":\s*(android\.app\.)?Application\s*\(""").containsMatchIn(text) ||
-                        Regex("""extends\s+(android\.app\.)?Application\b""").containsMatchIn(text)
+                    Regex(""":\s*$appBase\s*\(""").containsMatchIn(text) ||
+                        Regex("""extends\s+$appBase\b""").containsMatchIn(text)
                 }
             val hint =
                 "Add to your Application class (android/app/src/main/.../MainApplication.kt):\n" +

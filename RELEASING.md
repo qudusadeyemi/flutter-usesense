@@ -94,14 +94,20 @@ Planned versions (spec 8.14): **Android `ai.usesense:sdk` 4.18.0, iOS `UseSenseS
 4.16.0, Flutter `usesense_flutter` 2.13.0**. The real numbers follow the native
 release: if the natives ship under other versions, use those everywhere below.
 
+The two thresholds are set now to the next minor after the current pins
+(Android `4.17.0` after `4.16.1`, iOS `4.15.0` after `4.14.1`), so no released
+native version turns the module on by accident. They are placeholders: the real
+numbers follow the native release, set them to the first version that carries the
+module.
+
 Raise every one of these in that release, in one PR:
 
 | Where | Now | Raise to |
 |---|---|---|
 | `ios/usesense_flutter.podspec`, `s.dependency 'UseSenseSDK', '~> X.Y.Z'` | `~> 4.14.1` | `~> 4.16.0` |
-| `ios/usesense_flutter.podspec`, `address_module_min_ios` (turns `USESENSE_ADDRESS` on) | `'4.16.0'` | the real first iOS version with the module |
+| `ios/usesense_flutter.podspec`, `address_module_min_ios` (turns `USESENSE_ADDRESS` on) | `'4.15.0'` | the real first iOS version with the module |
 | `android/build.gradle.kts`, `implementation("ai.usesense:sdk:X.Y.Z")` (exact pin) | `4.16.1` | `4.18.0` |
-| `android/build.gradle.kts`, `addressModuleMinAndroid` (selects `src/addressOn`) | `"4.18.0"` | the real first Android version with the module |
+| `android/build.gradle.kts`, `addressModuleMinAndroid` (selects `src/addressOn`) | `"4.17.0"` | the real first Android version with the module |
 | `pubspec.yaml` `version`, podspec `s.version`, `android/build.gradle.kts` `version` | `2.11.1` | `2.13.0` |
 | `test/release_contract_test.dart` | checks the three package versions agree, the pins' shape, and that both address thresholds and both Android address source sets exist | no number to edit (it repeats none); run it after the bump |
 | `README.md`, "Address checks (Human at Address)" note, and `CHANGELOG.md` | planned versions | the real versions |

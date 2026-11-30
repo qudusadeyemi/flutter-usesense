@@ -66,14 +66,14 @@ Pod::Spec.new do |s|
   s.swift_version    = '5.9'
 
   # Human at Address (HaA SDK-40): the first UseSenseSDK release with the
-  # address module (UseSenseAddress). Spec 8.14 plans 4.16.0; set it to the
-  # real version when that release ships (RELEASING.md, "Human at Address
-  # pins"). The plugin's typed address calls compile only under the
+  # address module (UseSenseAddress). Set to the next minor after the
+  # current pin (4.14.1), so no released version turns it on; the real number
+  # follows the native release (RELEASING.md, "Human at Address pins"). The plugin's typed address calls compile only under the
   # USESENSE_ADDRESS condition, set here when the pin above reaches it, so the
   # plugin builds against an older pinned SDK too. USESENSE_ADDRESS_MODULE=1
   # (or 0) at `pod install` overrides it, for example to build against a local
   # candidate of the native SDK.
-  address_module_min_ios = '4.16.0'
+  address_module_min_ios = '4.15.0'
   native_ios_pin = Array(s.attributes_hash.dig('dependencies', 'UseSenseSDK')).join[/\d+\.\d+\.\d+/] || '0.0.0'
   address_module = case ENV['USESENSE_ADDRESS_MODULE']
                    when '1', 'true' then true
