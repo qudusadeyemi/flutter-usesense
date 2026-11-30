@@ -20,7 +20,8 @@ import org.json.JSONObject
  * Pigeon-generated Sessions surface, sidestepping pigeon regen. Channel
  * name: `com.usesense.flutter/flows`. Single inbound method: `runFlow`.
  *
- * On success the result is a Map<String, Any?> with flowRunId/state/outcome;
+ * On success the result is a Map<String, Any?> with flowRunId/state/outcome
+ * and pendingReason (Human at Address, carried here rather than via Pigeon);
  * on failure the result is a FlutterError with the FlowError code as `code`.
  */
 class UseSenseFlowsBridge {
@@ -59,6 +60,10 @@ class UseSenseFlowsBridge {
                                     "flowRunId" to r.flowRunId,
                                     "state" to stateWire(r.state),
                                     "outcome" to r.outcome?.let { outcomeWire(it) },
+                                    // Human at Address (SDK-39): `awaiting_observation`
+                                    // after the observation setup. Null on a native
+                                    // SDK without the address module.
+                                    "pendingReason" to addressNative.pendingReason(r),
                                 ),
                             )
                         }

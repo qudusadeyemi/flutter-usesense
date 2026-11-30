@@ -9,6 +9,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.PluginRegistry
 import com.usesense.sdk.UseSense
 import com.usesense.sdk.UseSenseCallback
 import com.usesense.sdk.UseSenseConfig
@@ -42,6 +43,13 @@ class UseSenseFlutterPlugin : FlutterPlugin, ActivityAware, UseSenseHostApi {
     private var deviceCheckChannel: MethodChannel? = null
     private var deviceCheckBridge: UseSenseDeviceCheckBridge? = null
     private var flowsBridge: UseSenseFlowsBridge? = null
+    private var addressChannel: MethodChannel? = null
+    private var addressBridge: UseSenseAddressBridge? = null
+    private var activityBinding: ActivityPluginBinding? = null
+    private val newIntentListener = PluginRegistry.NewIntentListener { intent ->
+        addressBridge?.onNewIntent(intent)
+        false
+    }
 
     private fun handleV4Call(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -126,6 +134,12 @@ class UseSenseFlutterPlugin : FlutterPlugin, ActivityAware, UseSenseHostApi {
         deviceCheckChannel = MethodChannel(binding.binaryMessenger, "com.usesense.flutter/device_check")
         deviceCheckChannel?.setMethodCallHandler { call, result -> dcBridge.handle(call, result) }
 
+        // Human at Address (SDK-40): its own channel, not Pigeon.
+        val aBridge = UseSenseAddressBridge({ context }, { activity })
+        addressBridge = aBridge
+        addressChannel = MethodChannel(binding.binaryMessenger, "com.usesense.flutter/address")
+        addressChannel?.setMethodCallHandler { call, result -> aBridge.handle(call, result) }
+
         // J2: UseSenseView, the capture embedded in a Flutter screen.
         binding.platformViewRegistry.registerViewFactory(
             UseSenseViewFactory.VIEW_TYPE,
@@ -144,6 +158,9 @@ class UseSenseFlutterPlugin : FlutterPlugin, ActivityAware, UseSenseHostApi {
         deviceCheckChannel = null
         deviceCheckBridge?.disposeAll()
         deviceCheckBridge = null
+        addressChannel?.setMethodCallHandler(null)
+        addressChannel = null
+        addressBridge = null
         eventUnsubscribe?.invoke()
         eventUnsubscribe = null
         flutterApi = null
@@ -155,18 +172,31 @@ class UseSenseFlutterPlugin : FlutterPlugin, ActivityAware, UseSenseHostApi {
     // -------------------------------------------------------------------------
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
-        activity = binding.activity
+        attachActivity(binding)
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
-        activity = null
+        detachActivity()
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
-        activity = binding.activity
+        attachActivity(binding)
     }
 
     override fun onDetachedFromActivity() {
+        detachActivity()
+    }
+
+    private fun attachActivity(binding: ActivityPluginBinding) {
+        activity = binding.activity
+        activityBinding = binding
+        // The address module's notification taps can arrive as a new intent.
+        binding.addOnNewIntentListener(newIntentListener)
+    }
+
+    private fun detachActivity() {
+        activityBinding?.removeOnNewIntentListener(newIntentListener)
+        activityBinding = null
         activity = null
     }
 
