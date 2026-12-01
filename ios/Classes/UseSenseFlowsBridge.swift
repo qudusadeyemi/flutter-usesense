@@ -6,7 +6,8 @@ import UseSenseSDK
 /// Pigeon-generated Sessions surface, sidestepping pigeon regen. Channel
 /// name: `com.usesense.flutter/flows`. Single inbound method: `runFlow`.
 ///
-/// On success: the Future resolves with a Map containing flowRunId/state/outcome.
+/// On success: the Future resolves with a Map containing flowRunId/state/outcome
+/// and pendingReason (Human at Address).
 /// On failure: a FlutterError with the FlowError code as `code`.
 final class UseSenseFlowsBridge: NSObject {
     private weak var registrar: FlutterPluginRegistrar?
@@ -64,6 +65,10 @@ final class UseSenseFlowsBridge: NSObject {
                         "flowRunId": r.flowRunId,
                         "state": Self.stateWire(r.state),
                         "outcome": r.outcome.map(Self.outcomeWire) as Any,
+                        // Human at Address (SDK-39): `awaiting_observation`
+                        // after the observation setup, carried here rather
+                        // than via Pigeon. Nil before the address module.
+                        "pendingReason": AddressNative.pendingReason(r) as Any,
                     ])
                 case .failure(let e):
                     result(FlutterError(code: e.code.rawValue, message: e.message, details: nil))

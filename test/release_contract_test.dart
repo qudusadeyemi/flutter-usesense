@@ -42,4 +42,30 @@ void main() {
       reason: 'Android: pin an exact version.',
     );
   });
+
+  // Human at Address: the plugin's typed address calls compile only when the
+  // pinned native SDK reaches these thresholds (RELEASING.md, "Human at
+  // Address pins"). Both thresholds must exist and be plain versions, and a
+  // pin at or past its threshold is what turns the module on.
+  test('address module thresholds are declared', () {
+    final podspec = readPackageFile('ios/usesense_flutter.podspec');
+    final gradle = readPackageFile('android/build.gradle.kts');
+
+    expect(
+      RegExp(r"address_module_min_ios = '\d+\.\d+\.\d+'").hasMatch(podspec),
+      isTrue,
+      reason: 'iOS: address_module_min_ios selects USESENSE_ADDRESS.',
+    );
+    expect(
+      RegExp(r'val addressModuleMinAndroid = "\d+\.\d+\.\d+"').hasMatch(gradle),
+      isTrue,
+      reason: 'Android: addressModuleMinAndroid selects src/addressOn.',
+    );
+    expect(
+      Directory('${packageRoot.path}/android/src/addressOn').existsSync() &&
+          Directory('${packageRoot.path}/android/src/addressOff').existsSync(),
+      isTrue,
+      reason: 'Android: both address source sets ship in the package.',
+    );
+  });
 }

@@ -18,6 +18,7 @@ library;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
+import 'address.dart' show UseSenseAddress;
 import 'flow_appearance.dart';
 
 /// Server-driven flow run state. Host apps see only the terminal ones via
@@ -80,16 +81,34 @@ class FlowRunResult {
     required this.flowRunId,
     required this.state,
     this.outcome,
+    this.pendingReason,
   });
+
+  /// [pendingReason] of a run handed back after the address observation
+  /// setup (Human at Address, SDK-39).
+  static const String awaitingObservationReason = 'awaiting_observation';
 
   final String flowRunId;
   final FlowRunState state;
   final FlowOutcome? outcome;
 
+  /// Why a run handed back in state [FlowRunState.pending] is waiting, as the
+  /// native SDK reports it (Android `pendingReason`, iOS
+  /// `awaitingObservation`). Null otherwise, and always null on a native SDK
+  /// older than the address module.
+  final String? pendingReason;
+
+  /// True when the run handed back after the address observation setup: the
+  /// phone now confirms the address over a few nights (or the person checks
+  /// in) and the decision arrives later by webhook. [UseSenseAddress.status]
+  /// and [UseSenseAddress.open] show its progress.
+  bool get awaitingObservation => pendingReason == awaitingObservationReason;
+
   factory FlowRunResult.fromMap(Map<dynamic, dynamic> map) => FlowRunResult(
         flowRunId: map['flowRunId'] as String,
         state: FlowRunState.fromWire(map['state'] as String?),
         outcome: FlowOutcome.fromWire(map['outcome'] as String?),
+        pendingReason: map['pendingReason'] as String?,
       );
 }
 

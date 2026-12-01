@@ -80,3 +80,59 @@ Customers pay for every update they have to ship (store review, user upgrades), 
 | Web, Chrome on the A03 and Safari on the iPhone (web SDK only) | The ring fills, the order matches the apps, there is no magnified first frame, and `complete` fires once. |
 
 3. Write the results (session and run ids) in the release PR. A failure means fix, rebuild the candidate, and test again. Never publish and patch later.
+
+## Human at Address pins (the release that ships the address module)
+
+The plugin's address bridge (`UseSenseAddress`, channel `com.usesense.flutter/address`)
+is merged while the native SDKs with the address module are not released yet. The
+pins stay on the released versions until then: never pin an unreleased native
+version. The typed calls into the native module compile only when the pinned
+version carries it (`src/addressOn` on Android, `USESENSE_ADDRESS` on iOS); before
+that, every address call is a no-op (false, null, `opened: false`).
+
+Planned versions (spec 8.14): **Android `ai.usesense:sdk` 4.18.0, iOS `UseSenseSDK`
+4.16.0, Flutter `usesense_flutter` 2.13.0**. The real numbers follow the native
+release: if the natives ship under other versions, use those everywhere below.
+
+The two thresholds are set now to the next minor after the current pins
+(Android `4.17.0` after `4.16.1`, iOS `4.15.0` after `4.14.1`), so no released
+native version turns the module on by accident. They are placeholders: the real
+numbers follow the native release, set them to the first version that carries the
+module.
+
+Raise every one of these in that release, in one PR:
+
+| Where | Now | Raise to |
+|---|---|---|
+| `ios/usesense_flutter.podspec`, `s.dependency 'UseSenseSDK', '~> X.Y.Z'` | `~> 4.14.1` | `~> 4.16.0` |
+| `ios/usesense_flutter.podspec`, `address_module_min_ios` (turns `USESENSE_ADDRESS` on) | `'4.15.0'` | the real first iOS version with the module |
+| `android/build.gradle.kts`, `implementation("ai.usesense:sdk:X.Y.Z")` (exact pin) | `4.16.1` | `4.18.0` |
+| `android/build.gradle.kts`, `addressModuleMinAndroid` (selects `src/addressOn`) | `"4.17.0"` | the real first Android version with the module |
+| `pubspec.yaml` `version`, podspec `s.version`, `android/build.gradle.kts` `version` | `2.11.1` | `2.13.0` |
+| `test/release_contract_test.dart` | checks the three package versions agree, the pins' shape, and that both address thresholds and both Android address source sets exist | no number to edit (it repeats none); run it after the bump |
+| `README.md`, "Address checks (Human at Address)" note, and `CHANGELOG.md` | planned versions | the real versions |
+
+`scripts/native_pins.py bump` (and the hourly `bump-native-pins.yml`) moves the two
+pin lines once the natives are installable; the threshold constants are not in
+`PINS`, so check them by hand. After the bump, confirm the address module is
+compiled in:
+
+- iOS: `pod ipc spec ios/usesense_flutter.podspec` shows
+  `SWIFT_ACTIVE_COMPILATION_CONDITIONS` with `USESENSE_ADDRESS`.
+- Android: `./gradlew :usesense_flutter:compileReleaseKotlin` in the example
+  compiles `src/addressOn` (it only compiles against a native SDK that has
+  `com.usesense.sdk.address`).
+
+Before the native release you can build the plugin against a local candidate:
+Android `-Pusesense.addressModule=true` with the candidate in `mavenLocal()`, iOS
+`USESENSE_ADDRESS_MODULE=1 pod install` with the candidate pod.
+
+Unchanged and not to be touched by this release: the iOS minimum (16.0, podspec
+`s.platform` and the README) and CI. The release workflow registers the pub.dev
+OIDC token only right before publishing, because a token attached to `pub get`
+makes pub.dev answer 403 and `flutter pub get` reports "doesn't match any versions".
+
+Device test (above) for this release adds: run a Flow with an observation step to
+"You're all set" and check `FlowRunResult.awaitingObservation`, then
+`UseSenseAddress.status()`, `open()` and `stop()` on both phones, with the native
+launch call in place (Android `MainApplication`, iOS `AppDelegate`).

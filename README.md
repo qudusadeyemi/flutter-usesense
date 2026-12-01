@@ -207,6 +207,7 @@ try {
 | `state` | Meaning |
 |---------|---------|
 | `completed` | The run finished; `outcome` holds the Flow's outcome. |
+| `pending` | Only with `awaitingObservation` true: the address observation is set up and runs over the next nights. See [Address checks](#address-checks-human-at-address). |
 | `awaitingReview` | Held for a human reviewer. The person sees the "Under review" screen. The final decision arrives later by webhook (`flow_run.completed`). |
 | `cancelled` | The person left the run. |
 | `errored` | A step failed and the Flow ended in error. |
@@ -414,6 +415,176 @@ minutes), `nonceMismatch`, `invalidInput`, `outOfOrder` (start once, then finish
 `invalidConfig`, `cancelled`. The app is never told the score; read it on your server with
 `GET /v1/device-checks/:id`. Needs native SDKs iOS 4.13.1 and Android 4.15.0 or later (this
 plugin pins newer ones).
+
+## Address checks (Human at Address)
+
+> **Needs the native SDKs with the address module** (Android `ai.usesense:sdk`
+> 4.18.0 and iOS `UseSenseSDK` 4.16.0 are planned; the exact versions follow the
+> native release). With an older native SDK, which this plugin version still
+> pins, every `UseSenseAddress` call is a no-op and never throws:
+> `isAvailable()` and `isActive()` are false, `status()` is null, `open()` gives
+> `opened: false`, `setLinkScheme()`, `handleLink()` and `handleNotification()`
+> are false, and `stop()` and `clear()` do nothing. The native launch lines below
+> compile either way.
+
+A Flow with an address observation step confirms that a person lives (or trades)
+at the address they gave: over a few nights the phone notes, now and then and in
+the background, whether it is at the address, or the person checks in. When the
+setup is done, `runFlow` hands back a pending run:
+
+```dart
+final result = await UseSenseFlows.instance.runFlow(flowRunId: id, sdkToken: token);
+if (result.awaitingObservation) {
+  // state == FlowRunState.pending, pendingReason == 'awaiting_observation'.
+  // The decision arrives later by webhook; decide what the person can do meanwhile.
+}
+```
+
+### 1. The launch call (required, native code)
+
+The module must start in native code when the process starts, before any
+Flutter code runs: iOS relaunches the app in the background for location events
+and background tasks, and Android restarts it after a reboot. Dart cannot do
+this, so there is no `configure` in the Dart API.
+
+**Android:** call it in your `Application.onCreate`. Create
+`android/app/src/main/kotlin/<your package>/MainApplication.kt`:
+
+```kotlin
+package com.example.app
+
+import android.app.Application
+import com.usesense.flutter.UseSenseFlutterAddress
+
+class MainApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        UseSenseFlutterAddress.configure(this)            // or configure(this, "acmebank") for reminder links
+    }
+}
+```
+
+and name it in `android/app/src/main/AndroidManifest.xml`:
+
+```xml
+<application android:name=".MainApplication" ...>
+```
+
+`UseSenseFlutterAddress` forwards to the native
+`com.usesense.sdk.address.UseSenseAddress.configure`. (The plugin keeps the native
+SDK off your app's compile classpath, so your app calls the plugin's class.)
+
+**iOS:** call it in `application(_:didFinishLaunchingWithOptions:)`, on the main
+thread, before returning. In `ios/Runner/AppDelegate.swift`:
+
+```swift
+import Flutter
+import UIKit
+import usesense_flutter
+
+@main
+@objc class AppDelegate: FlutterAppDelegate {   // keep the rest of your AppDelegate as it is
+  override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+  ) -> Bool {
+    UseSenseFlutterAddress.configure(launchOptions: launchOptions,
+                                     deepLinkScheme: "acmebank",      // your scheme for address prompts
+                                     accessWiFiInformation: false)    // true only with the entitlement
+    // Lets the plugin open the progress screen when one of the module's notifications is tapped.
+    UNUserNotificationCenter.current().delegate = self
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+}
+```
+
+`UseSenseFlutterAddress.configure` forwards to the native
+`UseSenseAddress.configure(launchOptions:deepLinkScheme:apiBaseURL:accessWiFiInformation:)`;
+calling that directly after `import UseSenseSDK` works too.
+
+**Build-time check.** When your Dart code uses `UseSenseAddress` and the launch
+call is missing, the build warns (it never fails):
+
+- Android: the plugin's `checkUseSenseAddressSetup` task (run before
+  `preBuild`) scans `android/app/src/main` for `UseSenseFlutterAddress.configure(`
+  (or `UseSenseAddress.configure(`) in an `Application` subclass named in
+  `AndroidManifest.xml`. Skip it with `-Pusesense.skipAddressSetupCheck=true`.
+- iOS: the pod's "UseSense address setup check" script phase scans `ios/Runner`
+  for `UseSenseFlutterAddress.configure(launchOptions:` (or
+  `UseSenseAddress.configure(launchOptions:`) and prints an Xcode warning. Skip
+  it with the build setting or environment variable
+  `USESENSE_SKIP_ADDRESS_SETUP_CHECK=1`.
+
+### 2. Platform setup
+
+Follow the native integration kits for the permissions, store declarations and
+review material:
+
+- **iOS:** `NSLocationWhenInUseUsageDescription`,
+  `NSLocationAlwaysAndWhenInUseUsageDescription` (and optionally
+  `NSMotionUsageDescription`) in `Info.plist`; `BGTaskSchedulerPermittedIdentifiers`
+  with `ai.usesense.address.refresh` and `ai.usesense.address.upload`;
+  `UIBackgroundModes` `fetch` and `processing` (never `location`). For reminder
+  links, register your scheme as a URL type.
+- **Android:** the SDK merges the background permissions into your manifest. Your
+  app declares `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`, and for
+  reminder links an intent filter for your scheme on your activity. Apps that do
+  not use observation can remove the background permissions with
+  `tools:node="remove"`.
+
+Until the store approves the build with these, mark the app id as not yet
+`background_ready` in Sense (Developers, SDK and attestation); Sense then offers
+check-ins only.
+
+### 3. The Dart API
+
+```dart
+final address = UseSenseAddress.instance;
+
+final status = await address.status();          // no network call; null when no check runs
+// status.windowId, route ('passive' or 'check_in'), collecting, health
+// ('working', 'degraded', 'not_working'); Android adds unitsConfirmed,
+// unitsNeeded, nextAction, endsAt, queuedBursts; iOS adds claimId, expiresAt,
+// notWorkingReason.
+
+final closed = await address.open();            // progress screen, check-in, door capture,
+                                                // "What's collected and how to stop"
+// closed.opened is false when no check runs; closed.status is the status at close.
+
+await address.stop();                           // stops the check on the phone and the server
+await address.clear();                          // sign-out: forgets everything on the phone
+
+// Reminder links (<your scheme>://prompt?...), for example from app_links:
+await address.setLinkScheme('acmebank');        // if not given to the native configure
+await address.handleLink(uri.toString());       // true for this app's link: the progress screen opens
+
+// A tap on one of the module's notifications that opened the app:
+await address.handleNotification();             // opens the progress screen; false otherwise
+```
+
+| Call | Android | iOS |
+|------|---------|-----|
+| `status()` | `UseSenseAddress.status(context)` | `UseSenseAddress.status()` |
+| `isActive()` | `UseSenseAddress.isActive(context)` | `status() != nil` |
+| `open()` | `UseSenseAddress.open(activity) { status -> }` | `UseSenseAddress.open(from:completion:)` |
+| `stop()` | `UseSenseAddress.stop(context)` | `UseSenseAddress.stop(completion:)` |
+| `clear()` | `UseSenseAddress.clear(context)` | `UseSenseAddress.clear(completion:)` |
+| `setLinkScheme(scheme, {apiBaseUrl})` | `UseSenseAddress.configure(scheme)` (false when refused) | `UseSenseAddress.configure(deepLinkScheme:apiBaseURL:)`, `apiBaseURL` only when given (always true; a refused scheme is logged) |
+| `handleLink(url, {apiBaseUrl})` | `UseSenseAddress.handle(activity, intent, apiBaseUrl)` | `UseSenseAddress.handle(url:)`, then `open(from:)` (iOS takes the API from `configure`) |
+| `handleNotification()` | `UseSenseAddress.handleNotification(activity's newest intent)` | opens a tap the plugin received (see below) |
+
+On iOS the plugin receives the module's notification taps when your
+`AppDelegate` is the `UNUserNotificationCenter` delegate (the line above) and
+opens the progress screen at once; if no screen is up yet it waits for
+`handleNotification()`. Taps on anyone else's notifications are left to your app
+and other plugins.
+
+Errors are `AddressError` with an `AddressErrorCode`: `noActivity`,
+`invalidArgument`, `networkUnavailable` and `tokenInvalid` (iOS `stop`),
+`unknown`. A build without the address module is not an error (see the note at
+the top of this section).
+
+The calls travel over their own MethodChannel, `com.usesense.flutter/address`.
 
 ## Configuration Reference
 

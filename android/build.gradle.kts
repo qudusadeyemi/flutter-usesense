@@ -100,3 +100,125 @@ dependencies {
     // debug embedding into release builds. The embedding API classes are on
     // the compile classpath via that injection.
 }
+
+// ---------------------------------------------------------------------------
+// Human at Address (HaA SDK-40, SDK-41)
+// ---------------------------------------------------------------------------
+
+// The first ai.usesense:sdk release with the address module
+// (com.usesense.sdk.address). Set to the next minor after the current pin
+// (4.16.1), so no released version turns it on; the real number follows the
+// native release (RELEASING.md, "Human at Address pins").
+val addressModuleMinAndroid = "4.17.0"
+
+fun versionParts(v: String): List<Int> = v.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+
+fun atLeast(v: String, min: String): Boolean {
+    val a = versionParts(v)
+    val b = versionParts(min)
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val x = a.getOrElse(i) { 0 }
+        val y = b.getOrElse(i) { 0 }
+        if (x != y) return x > y
+    }
+    return true
+}
+
+// The pinned native version, read from the dependency above (one place to
+// change: scripts/native_pins.py bumps that line).
+val nativeAndroidPin: String =
+    configurations.getByName("implementation").dependencies
+        .firstOrNull { it.group == "ai.usesense" && it.name == "sdk" }?.version ?: "0.0.0"
+
+// `-Pusesense.addressModule=true` (or false) overrides the pin, for example to
+// build against a local candidate (publishToMavenLocal) before the release.
+val addressModule: Boolean =
+    (findProperty("usesense.addressModule") as String?)?.toBooleanStrictOrNull()
+        ?: atLeast(nativeAndroidPin, addressModuleMinAndroid)
+
+// The current DSL type, not the deprecated `android.sourceSets` accessor: on
+// newer Android Gradle plugins that accessor casts to a removed API type and
+// the build fails before compiling anything.
+extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
+    sourceSets.getByName("main").java.srcDir(if (addressModule) "src/addressOn/kotlin" else "src/addressOff/kotlin")
+}
+
+// SDK-41: UseSenseAddress.configure must run in the host's
+// Application.onCreate. This check warns (never fails the build) when the
+// app's Dart code uses UseSenseAddress but no native launch call is found.
+// Skip it with `-Pusesense.skipAddressSetupCheck=true`.
+val hostAndroidDir: File = rootProject.projectDir
+val hostFlutterDir: File = hostAndroidDir.parentFile
+val skipAddressSetupCheck = (findProperty("usesense.skipAddressSetupCheck") as String?) == "true"
+val addressSetupCheck =
+    tasks.register("checkUseSenseAddressSetup") {
+        group = "verification"
+        description = "Warns when UseSenseAddress is used from Dart without the native launch call (HaA SDK-41)."
+        val libDir = File(hostFlutterDir, "lib")
+        val appSrc = File(hostAndroidDir, "app/src/main")
+        val moduleAvailable = addressModule
+        val pin = nativeAndroidPin
+        val skip = skipAddressSetupCheck
+        onlyIf { !skip && libDir.isDirectory && appSrc.isDirectory }
+        doLast {
+            val usesAddress =
+                libDir.walkTopDown().any { f ->
+                    f.isFile && f.extension == "dart" && f.readText().contains("UseSenseAddress")
+                }
+            if (!usesAddress) return@doLast
+            val sources =
+                appSrc.walkTopDown()
+                    .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
+                    .toList()
+            val configureCall = Regex("""UseSense(Flutter)?Address\s*\.\s*configure\s*\(""")
+            val callers = sources.filter { configureCall.containsMatchIn(it.readText()) }
+            val manifest = File(appSrc, "AndroidManifest.xml")
+            // flutter create's android:name="${applicationName}" is the plain
+            // android.app.Application filled in by Flutter's Gradle plugin:
+            // no Application class of the app's own.
+            val appName =
+                if (manifest.isFile) {
+                    Regex("""<application\b[^>]*?android:name\s*=\s*"([^"]*)"""")
+                        .find(manifest.readText())?.groupValues?.get(1)
+                } else {
+                    null
+                }
+            val appClassDeclared = !appName.isNullOrBlank() && appName != "${'$'}{applicationName}"
+            // Application, or the FlutterApplication / MultiDexApplication
+            // subclasses hosts often extend.
+            val appBase = """(android\.app\.|io\.flutter\.app\.|androidx\.multidex\.)?(Flutter|MultiDex)?Application"""
+            val inApplication =
+                callers.any { f ->
+                    val text = f.readText()
+                    Regex(""":\s*$appBase\s*\(""").containsMatchIn(text) ||
+                        Regex("""extends\s+$appBase\b""").containsMatchIn(text)
+                }
+            val hint =
+                "Add to your Application class (android/app/src/main/.../MainApplication.kt):\n" +
+                    "    override fun onCreate() { super.onCreate(); UseSenseFlutterAddress.configure(this) }\n" +
+                    "and name it in AndroidManifest.xml: <application android:name=\".MainApplication\" ...>.\n" +
+                    "See the usesense_flutter README, \"Address checks (Human at Address)\"."
+            when {
+                callers.isEmpty() ->
+                    logger.warn(
+                        "w: usesense_flutter: your Dart code uses UseSenseAddress, but no " +
+                            "UseSenseFlutterAddress.configure(...) call was found in android/app/src/main. " +
+                            "Without it, background address observation does not resume after a restart " +
+                            "or a reboot.\n$hint",
+                    )
+                !inApplication || !appClassDeclared ->
+                    logger.warn(
+                        "w: usesense_flutter: UseSenseFlutterAddress.configure(...) was found, but not in an " +
+                            "Application.onCreate named in AndroidManifest.xml. It must run at process start, " +
+                            "not in an activity.\n$hint",
+                    )
+            }
+            if (!moduleAvailable) {
+                logger.warn(
+                    "w: usesense_flutter: the native UseSense SDK in this build ($pin) has no " +
+                        "address module; UseSenseAddress calls report `unavailable`.",
+                )
+            }
+        }
+    }
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(addressSetupCheck) }
