@@ -136,7 +136,12 @@ val addressModule: Boolean =
     (findProperty("usesense.addressModule") as String?)?.toBooleanStrictOrNull()
         ?: atLeast(nativeAndroidPin, addressModuleMinAndroid)
 
-android.sourceSets.getByName("main").java.srcDir(if (addressModule) "src/addressOn/kotlin" else "src/addressOff/kotlin")
+// The current DSL type, not the deprecated `android.sourceSets` accessor: on
+// newer Android Gradle plugins that accessor casts to a removed API type and
+// the build fails before compiling anything.
+extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
+    sourceSets.getByName("main").java.srcDir(if (addressModule) "src/addressOn/kotlin" else "src/addressOff/kotlin")
+}
 
 // SDK-41: UseSenseAddress.configure must run in the host's
 // Application.onCreate. This check warns (never fails the build) when the

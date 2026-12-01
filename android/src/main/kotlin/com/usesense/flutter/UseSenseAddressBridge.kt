@@ -22,7 +22,7 @@ import io.flutter.plugin.common.MethodChannel
  *
  * Error codes: `no_activity`, `invalid_argument`.
  */
-class UseSenseAddressBridge(
+internal class UseSenseAddressBridge(
     private val context: () -> Context?,
     private val activity: () -> Activity?,
     private val native: AddressNative = addressNative,
