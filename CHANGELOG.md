@@ -22,6 +22,17 @@ keeps the released native pins and the address calls are no-ops (false, null,
 - **`UseSenseFlutterAddress.configure`** (SDK-41), the native launch call for
   Android `Application.onCreate` and iOS `didFinishLaunching`, and a build-time
   warning (Gradle task, CocoaPods script phase) when it is missing.
+- **Upload experience pass-through** (UPLOAD-v1): `FlowCopy.upload`
+  (`UploadCopy`, wire path `copy.upload`) with every upload copy key, and
+  per-item upload events. `uploadStarted` / `uploadProgress` /
+  `uploadCompleted` now carry `item_id`, `kind`, `bytes_sent`, `bytes_total`
+  and `percent` when the native SDK sends them, read through the new
+  `UseSenseEvent.upload` (`UseSenseUploadInfo`, `UploadItemKind`). New
+  `UseSenseEventType.uploadFailed` (`item_id`, `kind`, `reason`,
+  `retryable`). Missing fields from older native SDKs read as null. The Pigeon
+  `PigeonEventType` gains `uploadFailed` at raw value 18 (hand-edited, earlier
+  values unchanged). A `switch` over `UseSenseEventType` without a `default`
+  needs a case for `uploadFailed`.
 
 ## 2.11.1
 

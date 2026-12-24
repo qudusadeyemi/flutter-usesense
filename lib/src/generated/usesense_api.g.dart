@@ -5,6 +5,8 @@
 // named "Pigeon*", so keep pigeons/usesense_api.dart and the .g files in step.
 // HAND-EDITED (2.11.0): UseSenseHostApi.startVerificationWithToken
 // (clientToken, sessionType as its raw int) added in the same pattern.
+// HAND-EDITED (UPLOAD-v1): PigeonEventType.uploadFailed appended (raw 18)
+// in the same pattern; earlier raw values are unchanged.
 // ignore_for_file: public_member_api_docs, non_constant_identifier_names,
 //   avoid_as, unused_import, unnecessary_parenthesis, prefer_null_aware_operators,
 //   omit_local_variable_types, unused_shown_name, unnecessary_import,
@@ -50,6 +52,7 @@ enum PigeonEventType {
   decisionReceived,
   imageQualityCheck,
   error,
+  uploadFailed,
 }
 
 /// Branding configuration for the SDK UI.

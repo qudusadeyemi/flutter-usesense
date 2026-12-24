@@ -399,8 +399,14 @@ class UseSenseFlutterPlugin : FlutterPlugin, ActivityAware, UseSenseHostApi {
             }
         }
 
+    @Suppress("REDUNDANT_ELSE_IN_WHEN")
     private fun mapEventToPigeon(event: UseSenseEvent): PigeonUseSenseEvent {
-        val pigeonType = when (event.type) {
+        // UPLOAD_FAILED is matched by name, so this builds against native SDKs
+        // with and without the constant (UPLOAD-v1). Any other constant the
+        // pinned SDK does not list here arrives as ERROR.
+        val pigeonType = if (event.type.name == "UPLOAD_FAILED") {
+            PigeonEventType.UPLOAD_FAILED
+        } else when (event.type) {
             EventType.SESSION_CREATED -> PigeonEventType.SESSION_CREATED
             EventType.PERMISSIONS_REQUESTED -> PigeonEventType.PERMISSIONS_REQUESTED
             EventType.PERMISSIONS_GRANTED -> PigeonEventType.PERMISSIONS_GRANTED
@@ -419,6 +425,7 @@ class UseSenseFlutterPlugin : FlutterPlugin, ActivityAware, UseSenseHostApi {
             EventType.DECISION_RECEIVED -> PigeonEventType.DECISION_RECEIVED
             EventType.IMAGE_QUALITY_CHECK -> PigeonEventType.IMAGE_QUALITY_CHECK
             EventType.ERROR -> PigeonEventType.ERROR
+            else -> PigeonEventType.ERROR
         }
 
         // Convert data map values to platform-channel-compatible types.

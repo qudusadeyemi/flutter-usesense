@@ -47,6 +47,9 @@ enum PigeonEventType {
   decisionReceived,
   imageQualityCheck,
   error,
+
+  /// Appended last (raw 18) so earlier raw values stay put.
+  uploadFailed,
 }
 
 // ---------------------------------------------------------------------------

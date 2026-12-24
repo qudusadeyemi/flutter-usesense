@@ -227,13 +227,14 @@ enum UseSenseEventType {
   /// Challenge phase finished.
   challengeCompleted,
 
-  /// Upload started.
+  /// Upload started. Fires for the face scan and, from UPLOAD-v1 native
+  /// SDKs, for every upload item (see [UseSenseEvent.upload]).
   uploadStarted,
 
-  /// Upload progress update.
+  /// Upload progress update (per item from UPLOAD-v1 native SDKs).
   uploadProgress,
 
-  /// Upload finished.
+  /// Upload finished (per item from UPLOAD-v1 native SDKs).
   uploadCompleted,
 
   /// Server evaluation started.
@@ -247,6 +248,160 @@ enum UseSenseEventType {
 
   /// An error occurred.
   error,
+
+  /// An upload item could not be sent (UPLOAD-v1 native SDKs). The run stays
+  /// open; read [UseSenseEvent.upload] for `reason` and `retryable`. Kept last
+  /// so it matches the bridge's raw value.
+  uploadFailed,
+}
+
+/// What an upload item carries (UPLOAD-v1 `kind`).
+enum UploadItemKind {
+  /// The face scan at the end of capture (`face_scan`).
+  faceScan,
+
+  /// An ID document (`document`).
+  document,
+
+  /// A proof-of-address document (`proof_of_address`).
+  proofOfAddress,
+
+  /// The frontage photo of an address (`frontage_photo`).
+  frontagePhoto,
+
+  /// A door photo (`door_photo`).
+  doorPhoto,
+
+  /// A door-scan keyframe (`door_keyframe`).
+  doorKeyframe,
+
+  /// A video (`video`).
+  video,
+
+  /// A kind this version of the plugin does not know, or none was sent.
+  unknown;
+
+  /// The kind for a wire value such as `proof_of_address`; [unknown] when
+  /// null or not recognised.
+  static UploadItemKind fromWire(String? value) {
+    switch (value) {
+      case 'face_scan':
+        return faceScan;
+      case 'document':
+        return document;
+      case 'proof_of_address':
+        return proofOfAddress;
+      case 'frontage_photo':
+        return frontagePhoto;
+      case 'door_photo':
+        return doorPhoto;
+      case 'door_keyframe':
+        return doorKeyframe;
+      case 'video':
+        return video;
+      default:
+        return unknown;
+    }
+  }
+}
+
+/// Per-item fields on the `upload*` events (UPLOAD-v1 spec section 5).
+///
+/// Native SDKs before UPLOAD-v1 send none of these, and iOS sends every value
+/// as a string, so every field is optional and parsed leniently: a missing or
+/// unreadable value is null, never an error.
+class UseSenseUploadInfo {
+  /// Creates a [UseSenseUploadInfo].
+  const UseSenseUploadInfo({
+    this.itemId,
+    this.kindName,
+    this.bytesSent,
+    this.bytesTotal,
+    this.percent,
+    this.reason,
+    this.retryable,
+  });
+
+  /// Reads the upload fields from an event's `data`.
+  factory UseSenseUploadInfo.fromData(Map<String, Object?>? data) {
+    final d = data ?? const <String, Object?>{};
+    return UseSenseUploadInfo(
+      itemId: _string(d['item_id']),
+      kindName: _string(d['kind']),
+      bytesSent: _int(d['bytes_sent']),
+      bytesTotal: _int(d['bytes_total']),
+      percent: _double(d['percent']),
+      reason: _string(d['reason']),
+      retryable: _bool(d['retryable']),
+    );
+  }
+
+  /// Stable id of the item, the same on every event for that item.
+  final String? itemId;
+
+  /// The raw `kind` value, for example `door_photo`.
+  final String? kindName;
+
+  /// Bytes sent so far.
+  final int? bytesSent;
+
+  /// Bytes to send in all.
+  final int? bytesTotal;
+
+  /// Progress from 0 to 100, as the native SDK sent it.
+  final double? percent;
+
+  /// Why the upload failed (`uploadFailed` only).
+  final String? reason;
+
+  /// Whether trying again may work (`uploadFailed` only).
+  final bool? retryable;
+
+  /// [kindName] as an [UploadItemKind].
+  UploadItemKind get kind => UploadItemKind.fromWire(kindName);
+
+  /// Whether the event carried per-item fields at all.
+  bool get hasItem => itemId != null;
+
+  static String? _string(Object? v) {
+    if (v == null) return null;
+    final s = v.toString();
+    return s.isEmpty ? null : s;
+  }
+
+  static int? _int(Object? v) {
+    if (v is int) return v;
+    if (v is num) return v.round();
+    if (v is String) return int.tryParse(v) ?? double.tryParse(v)?.round();
+    return null;
+  }
+
+  static double? _double(Object? v) {
+    if (v is num) return v.toDouble();
+    if (v is String) return double.tryParse(v);
+    return null;
+  }
+
+  static bool? _bool(Object? v) {
+    if (v is bool) return v;
+    if (v is num) return v != 0;
+    if (v is String) {
+      switch (v.toLowerCase()) {
+        case 'true':
+        case '1':
+          return true;
+        case 'false':
+        case '0':
+          return false;
+      }
+    }
+    return null;
+  }
+
+  @override
+  String toString() => 'UseSenseUploadInfo(itemId: $itemId, kind: $kindName, '
+      'bytesSent: $bytesSent, bytesTotal: $bytesTotal, percent: $percent, '
+      'reason: $reason, retryable: $retryable)';
 }
 
 /// An event emitted by the native SDK during a verification session.
@@ -266,6 +421,21 @@ class UseSenseEvent {
 
   /// Optional event payload.
   final Map<String, Object?>? data;
+
+  /// Per-item upload fields for the `upload*` events; null for other events.
+  /// On an `upload*` event from a native SDK before UPLOAD-v1 the fields are
+  /// all null ([UseSenseUploadInfo.hasItem] is false).
+  UseSenseUploadInfo? get upload {
+    switch (type) {
+      case UseSenseEventType.uploadStarted:
+      case UseSenseEventType.uploadProgress:
+      case UseSenseEventType.uploadCompleted:
+      case UseSenseEventType.uploadFailed:
+        return UseSenseUploadInfo.fromData(data);
+      default:
+        return null;
+    }
+  }
 
   @override
   String toString() => 'UseSenseEvent(type: $type, timestamp: $timestamp)';

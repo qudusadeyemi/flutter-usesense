@@ -352,6 +352,44 @@ await useSense.initialize(
 `extraCheck`, `upload`, `result`, `errors`, `leave`). A missing or blank key keeps the
 shipped English.
 
+`FlowCopy.upload` (`UploadCopy`, wire path `copy.upload`) holds the words shown while
+photos and files send: the thumbnail tray, the inline upload card and the face scan
+upload sheet. Every key is optional; native SDKs before the upload update ignore it.
+
+| Key | Default |
+|---|---|
+| `preparing` | Getting your photo ready |
+| `sending` | Sending your {item} |
+| `sendingSize` | {sent} of {total} |
+| `checking` | Checking it can be read |
+| `checkingPhoto` | Checking your photo |
+| `checkingHint` | Usually under 10 seconds |
+| `checkingHintLong` | This can take up to 20 seconds |
+| `added` | Photo {n} added |
+| `documentAdded` | Document received |
+| `slow` | This is taking longer than usual |
+| `verySlow` | Still sending. Keep waiting, or try again on a better connection. |
+| `keepWaiting` | Keep waiting |
+| `offline` | You're offline. Your photos are saved and will send when you're back online. |
+| `failed` | Couldn't send this {item}. Your {item} is saved. |
+| `retry` | Try again |
+| `retake` | Retake photo {n} |
+| `cancel` | Cancel |
+| `waiting` | Finishing your uploads |
+| `summary` | {added} added · {sending} sending · {waiting} waiting |
+| `itemPhoto` | photo |
+| `itemDocument` | document |
+| `itemScan` | scan |
+
+```dart
+copy: FlowCopy(
+  upload: UploadCopy(
+    waiting: 'Almost there',
+    sendingSize: '{sent} / {total}',
+  ),
+),
+```
+
 Flows:
 
 ```dart
@@ -829,13 +867,46 @@ cancelSub.cancel();
 | `audioRecordCompleted` | Audio recording finished. | |
 | `challengeStarted` | A liveness challenge started. | `challengeType` |
 | `challengeCompleted` | A liveness challenge completed. | `challengeType` |
-| `uploadStarted` | Data upload to server began. | |
-| `uploadProgress` | Upload progress update. | `progress` (0.0-1.0) |
-| `uploadCompleted` | Upload finished. | |
+| `uploadStarted` | Data upload to server began. | per item: see below |
+| `uploadProgress` | Upload progress update. | `progress` (0.0-1.0, face scan); per item: see below |
+| `uploadCompleted` | Upload finished. | per item: see below |
+| `uploadFailed` | An upload item could not be sent. The run stays open. | `item_id`, `kind`, `reason`, `retryable` |
 | `completeStarted` | Server-side analysis started. | |
 | `decisionReceived` | Decision returned from server. | `decision` |
 | `imageQualityCheck` | Image quality assessment result. | |
 | `error` | An error occurred during the session. | `code`, `message` |
+
+#### Per-item upload events
+
+From the native SDKs with the upload update, `uploadStarted`, `uploadProgress` and
+`uploadCompleted` fire for every upload item (face scan, documents, proof of address,
+frontage and door photos, door keyframes, video), not only the face scan, and
+`uploadFailed` is new. `event.upload` reads the fields as a `UseSenseUploadInfo`:
+
+| Field | Wire key | Type |
+|---|---|---|
+| `itemId` | `item_id` | `String?`, the same on every event for one item |
+| `kind` / `kindName` | `kind` | `UploadItemKind` / `String?`: `face_scan`, `document`, `proof_of_address`, `frontage_photo`, `door_photo`, `door_keyframe`, `video` |
+| `bytesSent` | `bytes_sent` | `int?` |
+| `bytesTotal` | `bytes_total` | `int?` |
+| `percent` | `percent` | `double?`, 0 to 100 |
+| `reason` | `reason` | `String?` (`uploadFailed`) |
+| `retryable` | `retryable` | `bool?` (`uploadFailed`) |
+
+Older native SDKs send none of these fields: every value is then null and
+`hasItem` is false. iOS sends the values as strings; `UseSenseUploadInfo` parses both.
+
+```dart
+useSense.onEvent.listen((event) {
+  final upload = event.upload;
+  if (upload == null || !upload.hasItem) return;
+  if (event.type == UseSenseEventType.uploadFailed) {
+    log('Upload ${upload.itemId} failed: ${upload.reason}');
+  } else {
+    log('${upload.kindName}: ${upload.percent?.round() ?? 0}%');
+  }
+});
+```
 
 ---
 

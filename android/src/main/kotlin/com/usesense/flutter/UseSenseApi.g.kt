@@ -7,6 +7,9 @@
 // crashed with ClassCastException. Re-apply after regenerating until pigeon is
 // upgraded.
 //
+// HAND-EDITED (UPLOAD-v1): PigeonEventType.uploadFailed appended (raw 18)
+// in the same pattern; earlier raw values are unchanged.
+//
 // HAND-EDITED (2.8.0): PigeonBrandingConfig.appearance / copy (indices 6, 7)
 // added in the generator's own pattern. Pigeon 22.7.x now rejects message
 // classes named "Pigeon*", so this schema can't be regenerated without renaming
@@ -93,7 +96,8 @@ enum class PigeonEventType(val raw: Int) {
   COMPLETE_STARTED(14),
   DECISION_RECEIVED(15),
   IMAGE_QUALITY_CHECK(16),
-  ERROR(17);
+  ERROR(17),
+  UPLOAD_FAILED(18);
 
   companion object {
     fun ofRaw(raw: Int): PigeonEventType? {

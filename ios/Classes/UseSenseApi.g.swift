@@ -5,6 +5,8 @@
 // named "Pigeon*", so keep pigeons/usesense_api.dart and the .g files in step.
 // HAND-EDITED (2.11.0): UseSenseHostApi.startVerificationWithToken
 // (clientToken, sessionType as its raw int) added in the same pattern.
+// HAND-EDITED (UPLOAD-v1): PigeonEventType.uploadFailed appended (raw 18)
+// in the same pattern; earlier raw values are unchanged.
 
 import Foundation
 
@@ -109,6 +111,7 @@ enum PigeonEventType: Int {
   case decisionReceived = 15
   case imageQualityCheck = 16
   case error = 17
+  case uploadFailed = 18
 }
 
 // ---------------------------------------------------------------------------
