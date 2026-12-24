@@ -28,11 +28,13 @@ export 'src/usesense_types.dart'
     show
         BrandingConfig,
         SessionType,
+        UploadItemKind,
         UseSenseConfig,
         UseSenseEnvironment,
         UseSenseEvent,
         UseSenseEventType,
         UseSenseResult,
+        UseSenseUploadInfo,
         VerificationRequest;
 
 // Slice 5c: Flows. A parallel surface to Sessions — host apps choose one
@@ -89,4 +91,5 @@ export 'src/flow_appearance.dart'
         LoadingCopy,
         PrivacyCopy,
         ResultCopy,
+        UploadCopy,
         WelcomeCopy;

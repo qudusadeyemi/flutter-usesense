@@ -603,6 +603,133 @@ class ErrorsCopy {
       });
 }
 
+/// Upload progress copy (UPLOAD-v1, `copy.upload`): the words on the
+/// thumbnail tray, the inline upload card and the face scan upload sheet.
+///
+/// Placeholders the native SDK fills: `{item}` (one of [itemPhoto],
+/// [itemDocument], [itemScan]), `{sent}` and `{total}` (sizes), `{n}`
+/// (photo number), `{added}`, `{sending}` and `{waiting}` (counts). A
+/// missing or blank key keeps the shipped English string.
+class UploadCopy {
+  /// Creates an [UploadCopy] override.
+  const UploadCopy({
+    this.preparing,
+    this.sending,
+    this.sendingSize,
+    this.checking,
+    this.checkingPhoto,
+    this.checkingHint,
+    this.checkingHintLong,
+    this.added,
+    this.documentAdded,
+    this.slow,
+    this.verySlow,
+    this.keepWaiting,
+    this.offline,
+    this.failed,
+    this.retry,
+    this.retake,
+    this.cancel,
+    this.waiting,
+    this.summary,
+    this.itemPhoto,
+    this.itemDocument,
+    this.itemScan,
+  });
+
+  /// `upload.preparing`. Default: "Getting your photo ready".
+  final String? preparing;
+
+  /// `upload.sending`. Default: "Sending your {item}".
+  final String? sending;
+
+  /// `upload.sendingSize`. Default: "{sent} of {total}".
+  final String? sendingSize;
+
+  /// `upload.checking`. Default: "Checking it can be read".
+  final String? checking;
+
+  /// `upload.checkingPhoto`. Default: "Checking your photo".
+  final String? checkingPhoto;
+
+  /// `upload.checkingHint`. Default: "Usually under 10 seconds".
+  final String? checkingHint;
+
+  /// `upload.checkingHintLong`. Default: "This can take up to 20 seconds".
+  final String? checkingHintLong;
+
+  /// `upload.added`. Default: "Photo {n} added".
+  final String? added;
+
+  /// `upload.documentAdded`. Default: "Document received".
+  final String? documentAdded;
+
+  /// `upload.slow`. Default: "This is taking longer than usual".
+  final String? slow;
+
+  /// `upload.verySlow`. Default: "Still sending. Keep waiting, or try again on a better connection.".
+  final String? verySlow;
+
+  /// `upload.keepWaiting`. Default: "Keep waiting".
+  final String? keepWaiting;
+
+  /// `upload.offline`. Default: "You're offline. Your photos are saved and will send when you're back online.".
+  final String? offline;
+
+  /// `upload.failed`. Default: "Couldn't send this {item}. Your {item} is saved.".
+  final String? failed;
+
+  /// `upload.retry`. Default: "Try again".
+  final String? retry;
+
+  /// `upload.retake`. Default: "Retake photo {n}".
+  final String? retake;
+
+  /// `upload.cancel`. Default: "Cancel".
+  final String? cancel;
+
+  /// `upload.waiting`. Default: "Finishing your uploads".
+  final String? waiting;
+
+  /// `upload.summary`. Default: "{added} added · {sending} sending · {waiting} waiting".
+  final String? summary;
+
+  /// `upload.itemPhoto`. Default: "photo".
+  final String? itemPhoto;
+
+  /// `upload.itemDocument`. Default: "document".
+  final String? itemDocument;
+
+  /// `upload.itemScan`. Default: "scan".
+  final String? itemScan;
+
+  /// camelCase wire map; null fields omitted.
+  Map<String, dynamic> toMap() => _pruned(<String, dynamic>{
+        'preparing': preparing,
+        'sending': sending,
+        'sendingSize': sendingSize,
+        'checking': checking,
+        'checkingPhoto': checkingPhoto,
+        'checkingHint': checkingHint,
+        'checkingHintLong': checkingHintLong,
+        'added': added,
+        'documentAdded': documentAdded,
+        'slow': slow,
+        'verySlow': verySlow,
+        'keepWaiting': keepWaiting,
+        'offline': offline,
+        'failed': failed,
+        'retry': retry,
+        'retake': retake,
+        'cancel': cancel,
+        'waiting': waiting,
+        'summary': summary,
+        'itemPhoto': itemPhoto,
+        'itemDocument': itemDocument,
+        'itemScan': itemScan,
+      });
+}
+
 /// Privacy / consent disclosures shown to the subject.
 class PrivacyCopy {
   /// Creates a [PrivacyCopy] override.
@@ -643,6 +770,7 @@ class FlowCopy {
     this.privacy,
     this.help,
     this.capture,
+    this.upload,
   });
 
   /// Welcome / intro copy.
@@ -696,6 +824,10 @@ class FlowCopy {
   /// JSON-compatible (strings, lists and maps).
   final Map<String, dynamic>? capture;
 
+  /// Upload progress copy (`copy.upload`, UPLOAD-v1). Separate from the
+  /// face-capture `capture.upload` group, which keeps its own keys.
+  final UploadCopy? upload;
+
   /// camelCase wire map the native runner decodes; null fields omitted.
   Map<String, dynamic> toMap() => _pruned(<String, dynamic>{
         'welcome': welcome?.toMap(),
@@ -710,6 +842,7 @@ class FlowCopy {
         'privacy': privacy?.toMap(),
         'help': help,
         'capture': capture,
+        'upload': upload?.toMap(),
       });
 }
 

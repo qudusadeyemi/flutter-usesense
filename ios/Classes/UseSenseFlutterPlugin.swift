@@ -455,10 +455,15 @@ public class UseSenseFlutterPlugin: NSObject, FlutterPlugin, UseSenseHostApi {
         case .decisionReceived: pigeonType = .decisionReceived
         case .imageQualityCheck: pigeonType = .imageQualityCheck
         case .error: pigeonType = .error
-        @unknown default: pigeonType = .error
+        // UPLOAD_FAILED is matched by its raw value, so this builds against
+        // native SDKs with and without the case (UPLOAD-v1).
+        @unknown default:
+            pigeonType = event.type.rawValue == "upload_failed" ? .uploadFailed : .error
         }
 
         // iOS SDK event.data is [String: String]?, already safe for platform channels.
+        // Per-item upload fields (item_id, kind, bytes_sent, bytes_total,
+        // percent, reason, retryable) arrive as strings and are parsed in Dart.
         let safeData: [String: Any?]? = event.data?.mapValues { $0 as Any? }
 
         let pigeonEvent = PigeonUseSenseEvent(

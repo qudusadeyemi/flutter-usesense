@@ -225,7 +225,8 @@ class MethodChannelUseSenseFlutter extends UseSenseFlutterPlatform
   @override
   void onEvent(PigeonUseSenseEvent event) {
     final mapped = UseSenseEvent(
-      type: UseSenseEventType.values[event.type.index],
+      type: UseSenseEventType.values.asNameMap()[event.type.name] ??
+          UseSenseEventType.error,
       timestamp: event.timestamp,
       data: event.data,
     );
