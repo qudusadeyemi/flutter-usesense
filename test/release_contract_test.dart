@@ -22,18 +22,26 @@ void main() {
     expect(gradle, contains('version = "$packageVersion"'));
   });
 
-  // Which native versions are pinned is checked against Maven Central and
-  // CocoaPods by scripts/native_pins.py (CI: native-pins.yml), so no version
-  // number is repeated here to drift. This only checks the pins' shape.
+  // Which native versions are pinned is checked against Maven Central and the
+  // iOS GitHub releases by scripts/native_pins.py (CI: native-pins.yml), so no
+  // version number is repeated here to drift. This only checks the pins' shape.
   test('native SDK pins have the shape the release relies on', () {
     final podspec = readPackageFile('ios/usesense_flutter.podspec');
     final gradle = readPackageFile('android/build.gradle.kts');
 
+    // iOS: no CocoaPods Trunk (read-only from 2026-12-02). The plugin vendors
+    // the XCFrameworks pinned, with their sha256, in ios/native-ios.json.
+    expect(podspec, contains('fetch-ios-frameworks.sh'));
+    expect(podspec, contains('Frameworks/UseSenseSDK.xcframework'));
     expect(
-      RegExp(r"s\.dependency 'UseSenseSDK', '~> \d+\.\d+\.\d+'")
-          .hasMatch(podspec),
-      isTrue,
-      reason: 'iOS: pin with ~> A.B.C so the patch range is explicit.',
+      RegExp(r"s\.dependency\s+'UseSenseSDK'").hasMatch(podspec),
+      isFalse,
+      reason: 'iOS: the native SDK is vendored, not a pod dependency.',
+    );
+    expect(
+      readPackageFile('ios/fetch-ios-frameworks.sh'),
+      contains('sha256'),
+      reason: 'iOS: every downloaded zip is checked against the pin.',
     );
     expect(
       RegExp(r'implementation\("ai\.usesense:sdk:\d+\.\d+\.\d+"\)')
@@ -43,19 +51,17 @@ void main() {
     );
   });
 
-  // Human at Address: the plugin's typed address calls compile only when the
-  // pinned native SDK reaches these thresholds (RELEASING.md, "Human at
-  // Address pins"). Both thresholds must exist and be plain versions, and a
-  // pin at or past its threshold is what turns the module on.
-  test('address module thresholds are declared', () {
+  // Human at Address is optional: the plugin adds the native address module
+  // only when the app's Dart code uses UseSenseAddress (or the override says
+  // so), so apps without it carry no location code into store review.
+  test('the address module is added only when the app uses it', () {
     final podspec = readPackageFile('ios/usesense_flutter.podspec');
     final gradle = readPackageFile('android/build.gradle.kts');
 
-    expect(
-      RegExp(r"address_module_min_ios = '\d+\.\d+\.\d+'").hasMatch(podspec),
-      isTrue,
-      reason: 'iOS: address_module_min_ios selects USESENSE_ADDRESS.',
-    );
+    expect(podspec, contains('USESENSE_ADDRESS_MODULE'));
+    expect(podspec, contains('Frameworks/UseSenseAddress.xcframework'));
+    expect(gradle, contains('appUsesAddress'));
+    expect(gradle, contains('ai.usesense:sdk-address:'));
     expect(
       RegExp(r'val addressModuleMinAndroid = "\d+\.\d+\.\d+"').hasMatch(gradle),
       isTrue,

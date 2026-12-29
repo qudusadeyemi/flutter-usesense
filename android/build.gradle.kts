@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.usesense.flutter"
-version = "2.11.1"
+version = "2.12.0"
 
 android {
     namespace = "com.usesense.flutter"
@@ -87,7 +87,7 @@ dependencies {
     // callbacks on the remote enrolment / verification flows.
     // 4.16.1: R8 keep rules (face mesh, Play services, AGP 9 launch crash) and
     // one Flow end screen. Flutter release builds are minified by default.
-    implementation("ai.usesense:sdk:4.16.1")
+    implementation("ai.usesense:sdk:4.17.0")
 
     // NOTE: do NOT declare io.flutter:flutter_embedding_* here. The Flutter
     // Gradle plugin injects it into every plugin subproject at build time
@@ -106,9 +106,7 @@ dependencies {
 // ---------------------------------------------------------------------------
 
 // The first ai.usesense:sdk release with the address module
-// (com.usesense.sdk.address). Set to the next minor after the current pin
-// (4.16.1), so no released version turns it on; the real number follows the
-// native release (RELEASING.md, "Human at Address pins").
+// (ai.usesense:sdk-address).
 val addressModuleMinAndroid = "4.17.0"
 
 fun versionParts(v: String): List<Int> = v.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }

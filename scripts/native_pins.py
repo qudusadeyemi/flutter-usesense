@@ -3,7 +3,7 @@
 native_pins.py -- keep this wrapper pinned to the latest native UseSense SDKs.
 
 The Flutter and React Native packages are thin wrappers over the native Android
-(Maven Central `ai.usesense:sdk`) and iOS (CocoaPods `UseSenseSDK`) SDKs. Every
+(Maven Central `ai.usesense:sdk`) and iOS (GitHub release XCFrameworks) SDKs. Every
 place this repo names a native version is listed in PINS below.
 
   python3 scripts/native_pins.py check            fail if any pin is behind
@@ -15,8 +15,8 @@ place this repo names a native version is listed in PINS below.
                                                   is already released (tagged)
   python3 scripts/native_pins.py wait             wait until the latest native
                                                   versions are installable
-                                                  (Maven Central + the CocoaPods
-                                                  CDN version index)
+                                                  (Maven Central + the iOS
+                                                  GitHub release)
   python3 scripts/native_pins.py changelog        record the native bump in
                                                   CHANGELOG.md
 
@@ -179,16 +179,18 @@ def cmd_check() -> int:
 
 
 def cmd_bump(args: list[str]) -> int:
-    want = latest()
-    for flag in ("--android", "--ios"):
-        if flag in args:
-            want[flag[2:]] = args[args.index(flag) + 1]
+    # Named platforms move to the given versions and the rest stay put;
+    # with no platform named, every pin moves to the latest release.
+    named = [f[2:] for f in ("--android", "--ios") if f in args]
+    want = {} if named else latest()
+    for p in named:
+        want[p] = args[args.index(f"--{p}") + 1]
     changed = False
     checksums = None
     if "--ios-checksums" in args:
         checksums = Path(args[args.index("--ios-checksums") + 1]).read_text()
     for pin in PINS[detect()]:
-        if not pin.bump:
+        if not pin.bump or pin.platform not in want:
             continue
         if pin.path == IOS_PIN:
             if write_ios_pin(want["ios"], checksums):
