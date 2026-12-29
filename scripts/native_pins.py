@@ -39,7 +39,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAVEN_METADATA = "https://repo1.maven.org/maven2/ai/usesense/sdk/maven-metadata.xml"
-TRUNK_POD = "https://trunk.cocoapods.org/api/v1/pods/UseSenseSDK"
+IOS_REPO = "qudusadeyemi/usesense-ios-sdk"
+IOS_RELEASES = f"https://github.com/{IOS_REPO}/releases/download"
+# CocoaPods Trunk is read-only from 2026-12-02: the iOS SDK ships as
+# xcframework zips on its GitHub releases, which ios/native-ios.json pins by
+# version and sha256 (ios/fetch-ios-frameworks.sh).
+IOS_PIN = "ios/native-ios.json"
+IOS_ZIPS = ("UseSenseSDK", "UseSenseAddress")
 
 V = r"(?P<v>\d+\.\d+\.\d+)"
 
@@ -65,16 +71,12 @@ def detect() -> str:
 PINS = {
     "flutter": [
         Pin("android/build.gradle.kts", r'implementation\("ai\.usesense:sdk:' + V + r'"\)', "android", "exact"),
-        Pin("ios/usesense_flutter.podspec", r"s\.dependency 'UseSenseSDK', '~> " + V + "'", "ios", "tilde"),
+        Pin(IOS_PIN, r'"version": "' + V + '"', "ios", "exact"),
     ],
     "react-native": [
-        Pin("android/build.gradle", r'implementation "ai\.usesense:sdk:' + V + '"', "android", "exact"),
-        Pin("react-native-usesense.podspec", r's\.dependency "UseSenseSDK", "~> ' + V + '"', "ios", "tilde"),
-        Pin("README.md", r"pinned to\s+`~> " + V + "`", "ios", "tilde"),
-        # The example's committed lock is regenerated with `pod update`, never edited.
-        Pin("example/ios/Podfile.lock", r"^  - UseSenseSDK \(" + V + r"\)", "ios", "exact", bump=False),
-        Pin("example/ios/Podfile.lock", r"^  - UseSenseMediaPipe \(" + V + r"\)", "ios", "exact", bump=False),
-        Pin("example/ios/Podfile.lock", r"^    - UseSenseSDK \(~> " + V + r"\)", "ios", "tilde", bump=False),
+        # The default of `useSenseNativeVersion` (a local-candidate override) is the pin.
+        Pin("android/build.gradle", r'implementation "ai\.usesense:sdk:\$\{rootProject\.findProperty\(\'useSenseNativeVersion\'\) \?: \'' + V + r"'\}\"", "android", "exact"),
+        Pin(IOS_PIN, r'"version": "' + V + '"', "ios", "exact"),
     ],
 }
 
@@ -93,11 +95,40 @@ def latest() -> dict[str, str]:
     m = re.search(r"<release>([^<]+)</release>", fetch(MAVEN_METADATA))
     if not m:
         sys.exit("native_pins.py: could not read the latest ai.usesense:sdk from Maven Central")
-    pod = json.loads(fetch(TRUNK_POD))
-    ios = [v["name"] for v in pod.get("versions", []) if re.fullmatch(r"\d+\.\d+\.\d+", v.get("name", ""))]
-    if not ios:
-        sys.exit("native_pins.py: could not read UseSenseSDK versions from CocoaPods trunk")
-    return {"android": m.group(1), "ios": max(ios, key=vt)}
+    # The latest PUBLISHED (not draft) iOS release.
+    rel = json.loads(fetch(f"https://api.github.com/repos/{IOS_REPO}/releases/latest"))
+    ios = rel.get("tag_name", "").lstrip("v")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", ios):
+        sys.exit("native_pins.py: could not read the latest usesense-ios-sdk release")
+    return {"android": m.group(1), "ios": ios}
+
+
+def write_ios_pin(version: str, checksums: str | None = None) -> bool:
+    """Write ios/native-ios.json: the version and the sha256 of each zip.
+
+    checksums: the text of the release's checksums.txt; read from the
+    published release when not given (pass a file for a draft candidate)."""
+    if checksums is None:
+        checksums = fetch(f"{IOS_RELEASES}/v{version}/checksums.txt")
+    sums = {}
+    for line in checksums.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            sums[parts[1].lstrip("./").removesuffix(".xcframework.zip")] = parts[0]
+    missing = [z for z in IOS_ZIPS if z not in sums]
+    if missing:
+        sys.exit(f"native_pins.py: checksums for iOS {version} lack {missing}")
+    pin = {
+        "version": version,
+        "release_url": f"{IOS_RELEASES}/v{version}",
+        "sha256": {z: sums[z] for z in IOS_ZIPS},
+    }
+    path = ROOT / IOS_PIN
+    new = json.dumps(pin, indent=2) + "\n"
+    if path.exists() and path.read_text() == new:
+        return False
+    path.write_text(new)
+    return True
 
 
 def satisfied(pin: Pin, found: str, want: str) -> bool:
@@ -139,8 +170,7 @@ def cmd_check() -> int:
     print("\nNative pins are behind the latest native SDK releases:")
     print("\n".join(problems))
     print(
-        "\nFix: python3 scripts/native_pins.py bump  (then, for React Native, "
-        "`cd example/ios && pod update UseSenseSDK UseSenseMediaPipe`)."
+        "\nFix: python3 scripts/native_pins.py bump"
     )
     if os.environ.get("NATIVE_PINS_ALLOW_LAG") == "1":
         print("NATIVE_PINS_ALLOW_LAG=1: reporting only (PR labelled native-pins-lag-ok).")
@@ -154,8 +184,16 @@ def cmd_bump(args: list[str]) -> int:
         if flag in args:
             want[flag[2:]] = args[args.index(flag) + 1]
     changed = False
+    checksums = None
+    if "--ios-checksums" in args:
+        checksums = Path(args[args.index("--ios-checksums") + 1]).read_text()
     for pin in PINS[detect()]:
         if not pin.bump:
+            continue
+        if pin.path == IOS_PIN:
+            if write_ios_pin(want["ios"], checksums):
+                changed = True
+                print(f"  bumped {pin.path} -> ios {want['ios']}")
             continue
         path = ROOT / pin.path
         text = path.read_text()
@@ -211,19 +249,12 @@ def cmd_bump_patch() -> int:
     return 0
 
 
-def cdn_index_has(pod: str, version: str) -> bool:
-    """CocoaPods resolves from a per-pod index file, which lags the trunk push."""
-    import hashlib
-    h = hashlib.md5(pod.encode()).hexdigest()
-    url = f"https://cdn.cocoapods.org/all_pods_versions_{h[0]}_{h[1]}_{h[2]}.txt?t={int(__import__('time').time())}"
+def ios_release_has(version: str) -> bool:
     try:
-        for line in fetch(url).splitlines():
-            parts = line.split("/")
-            if parts and parts[0] == pod:
-                return version in parts[1:]
+        fetch(f"{IOS_RELEASES}/v{version}/checksums.txt")
+        return True
     except Exception:
         return False
-    return False
 
 
 def maven_has(version: str) -> bool:
@@ -242,8 +273,7 @@ def cmd_wait(args: list[str]) -> int:
     while True:
         ready = {
             "Maven Central ai.usesense:sdk " + want["android"]: maven_has(want["android"]),
-            "CocoaPods UseSenseSDK " + want["ios"]: cdn_index_has("UseSenseSDK", want["ios"]),
-            "CocoaPods UseSenseMediaPipe " + want["ios"]: cdn_index_has("UseSenseMediaPipe", want["ios"]),
+            "GitHub release usesense-ios-sdk v" + want["ios"]: ios_release_has(want["ios"]),
         }
         missing = [k for k, ok in ready.items() if not ok]
         if not missing:
@@ -268,7 +298,7 @@ def cmd_changelog() -> int:
             want.setdefault(pin.platform, found[0])
         elif found:
             want.setdefault(pin.platform, found[0])
-    line = f"- Native SDKs: Android `ai.usesense:sdk` {want.get('android')}, iOS `UseSenseSDK` {want.get('ios')}.\n"
+    line = f"- Native SDKs: Android `ai.usesense:sdk` {want.get('android')}, iOS {want.get('ios')}.\n"
     p = ROOT / "CHANGELOG.md"
     text = p.read_text()
     m = re.search(r"^## \[(?P<v>[^\]]+)\][^\n]*\n", text, re.M)

@@ -120,6 +120,13 @@ jobs:
       # registered early, Flutter's own flutter_tools bootstrap fails
       # with "flutter_tools depends on test X which doesn't match any
       # versions" — that is what broke the v2.5.0 release attempt.
+      # The native iOS SDK ships inside the package (CocoaPods Trunk is
+      # read-only from 2026-12-02): download the pinned frameworks and check
+      # their sha256 (ios/native-ios.json). Fails if the pinned iOS release is
+      # still a draft, so the wrapper never ships ahead of the native SDK.
+      - name: Bundle the native iOS frameworks
+        run: bash ios/fetch-ios-frameworks.sh ios/native-ios.json ios/Frameworks
+
       - name: Set up Dart (OIDC credential plumbing for pub.dev)
         uses: dart-lang/setup-dart@v1
 

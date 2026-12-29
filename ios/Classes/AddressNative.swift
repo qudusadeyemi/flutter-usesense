@@ -2,6 +2,9 @@ import Foundation
 import UIKit
 import UserNotifications
 import UseSenseSDK
+#if USESENSE_ADDRESS
+import UseSenseAddress
+#endif
 
 /// The plugin's one seam to the native address module (`UseSenseAddress` in
 /// UseSenseSDK, Human at Address).
@@ -21,7 +24,7 @@ enum AddressNative {
         apiBaseURL: URL,
         accessWiFiInformation: Bool
     ) {
-        UseSenseAddress.configure(
+        AddressCheck.configure(
             launchOptions: launchOptions,
             deepLinkScheme: deepLinkScheme,
             apiBaseURL: apiBaseURL,
@@ -32,14 +35,14 @@ enum AddressNative {
     /// Passes `apiBaseURL` only when the caller gave one.
     static func setLinkScheme(_ scheme: String, apiBaseURL: URL?) {
         if let apiBaseURL {
-            UseSenseAddress.configure(deepLinkScheme: scheme, apiBaseURL: apiBaseURL)
+            AddressCheck.configure(deepLinkScheme: scheme, apiBaseURL: apiBaseURL)
         } else {
-            UseSenseAddress.configure(deepLinkScheme: scheme)
+            AddressCheck.configure(deepLinkScheme: scheme)
         }
     }
 
     static func status() -> [String: Any?]? {
-        guard let s = UseSenseAddress.status() else { return nil }
+        guard let s = AddressCheck.status() else { return nil }
         return [
             "windowId": s.windowId,
             "claimId": s.claimId,
@@ -52,20 +55,20 @@ enum AddressNative {
     }
 
     static func open(from presenter: UIViewController, completion: @escaping () -> Void) {
-        UseSenseAddress.open(from: presenter, completion: completion)
+        AddressCheck.open(from: presenter, completion: completion)
     }
 
     static func handle(url: URL) -> Bool {
-        UseSenseAddress.handle(url: url)
+        AddressCheck.handle(url: url)
     }
 
     static func handle(notificationResponse: UNNotificationResponse) -> Bool {
-        UseSenseAddress.handle(notificationResponse: notificationResponse)
+        AddressCheck.handle(notificationResponse: notificationResponse)
     }
 
     /// nil on success, else the native error's wire code and message.
     static func stop(completion: @escaping ((code: String, message: String)?) -> Void) {
-        UseSenseAddress.stop { result in
+        AddressCheck.stop { result in
             switch result {
             case .success: completion(nil)
             case .failure(let e): completion((e.code.rawValue, e.message))
@@ -74,7 +77,7 @@ enum AddressNative {
     }
 
     static func clear(completion: @escaping () -> Void) {
-        UseSenseAddress.clear(completion: completion)
+        AddressCheck.clear(completion: completion)
     }
 
     /// `awaiting_observation` for a run handed back after the observation setup.
