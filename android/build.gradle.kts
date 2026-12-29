@@ -132,9 +132,22 @@ val nativeAndroidPin: String =
 
 // `-Pusesense.addressModule=true` (or false) overrides the pin, for example to
 // build against a local candidate (publishToMavenLocal) before the release.
+// Human at Address is optional: ai.usesense:sdk-address merges location
+// permissions (background location included) into the app, which Play review
+// requires an app to justify. So it is added only when the app's Dart code
+// uses UseSenseAddress (or with the property above), as on iOS.
+val appUsesAddress: Boolean =
+    File(rootProject.projectDir.parentFile, "lib").walkTopDown().any { f ->
+        f.isFile && f.extension == "dart" && f.readText().contains("UseSenseAddress")
+    }
 val addressModule: Boolean =
     (findProperty("usesense.addressModule") as String?)?.toBooleanStrictOrNull()
-        ?: atLeast(nativeAndroidPin, addressModuleMinAndroid)
+        ?: (atLeast(nativeAndroidPin, addressModuleMinAndroid) && appUsesAddress)
+
+// The address module, released with the SDK at the same version.
+if (addressModule) {
+    dependencies { add("implementation", "ai.usesense:sdk-address:$nativeAndroidPin") }
+}
 
 // The current DSL type, not the deprecated `android.sourceSets` accessor: on
 // newer Android Gradle plugins that accessor casts to a removed API type and
