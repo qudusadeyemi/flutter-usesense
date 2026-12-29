@@ -4,13 +4,35 @@ All notable changes to `usesense_flutter` will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 2.12.0
 
-Human at Address (spec WP 12, 15 and 28). Planned for 2.13.0 with the native
-SDKs that add the address module (Android 4.18.0, iOS 4.16.0 planned; the real
-versions follow the native release). Until those pins are raised this version
-keeps the released native pins and the address calls are no-ops (false, null,
-`opened: false`), never errors.
+Native SDKs: Android `ai.usesense:sdk` 4.17.0, iOS `UseSenseSDK` 4.15.0.
+
+### Changed
+
+- **iOS installs without CocoaPods Trunk.** Trunk stopped taking new versions on
+  2 December 2026, so the native iOS SDK now ships inside this plugin as prebuilt
+  XCFrameworks (`ios/Frameworks`, pinned by version and sha256 in
+  `ios/native-ios.json`). `pod install` resolves nothing from Trunk, and MediaPipe
+  (face mesh) is linked into the framework. A git or path dependency downloads the
+  pinned zips from the iOS release and checks them.
+- **The address module is added only when the app uses it**: the plugin scans the
+  app's Dart code for `UseSenseAddress`. Override with
+  `-Pusesense.addressModule=true|false` (Android) and
+  `USESENSE_ADDRESS_MODULE=1|0 pod install` (iOS). Apps without it carry no
+  location code.
+
+### Fixed
+
+- The address bridge called `UseSenseAddress`, which the native SDKs do not have;
+  it now calls their `AddressCheck` (Android and iOS), and Android adds
+  `ai.usesense:sdk-address`.
+
+### Known gaps
+
+- Push wake-ups for address observation (`setPushToken`, background push
+  handling) are not bridged yet; observation relies on location and background
+  tasks.
 
 ### Added
 

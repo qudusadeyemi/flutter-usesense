@@ -19,3 +19,7 @@ example/ios/.symlinks/
 # Android
 example/android/.gradle/
 example/android/build/
+
+# Native iOS frameworks: fetched by ios/fetch-ios-frameworks.sh, shipped in
+# the pub package (.pubignore), never committed.
+ios/Frameworks/

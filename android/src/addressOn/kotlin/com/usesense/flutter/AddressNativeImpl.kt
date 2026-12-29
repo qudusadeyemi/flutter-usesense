@@ -5,37 +5,37 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.usesense.sdk.address.ObservationStatus
-import com.usesense.sdk.address.UseSenseAddress
+import com.usesense.sdk.address.AddressCheck
 import com.usesense.sdk.flows.FlowRunResult
 
 /**
  * Compiled when the pinned native SDK carries the address module (see
  * `addressModuleMinAndroid` in `android/build.gradle.kts`): typed calls into
- * `com.usesense.sdk.address.UseSenseAddress`.
+ * `com.usesense.sdk.address.AddressCheck` (the `ai.usesense:sdk-address` module).
  */
 internal object AddressNativeImpl : AddressNative {
     override val available: Boolean = true
 
-    override fun configure(context: Context) = UseSenseAddress.configure(context)
+    override fun configure(context: Context) = AddressCheck.configure(context)
 
-    override fun configure(scheme: String): Boolean = UseSenseAddress.configure(scheme)
+    override fun configure(scheme: String): Boolean = AddressCheck.configure(scheme)
 
     override fun status(context: Context): Map<String, Any?>? =
-        UseSenseAddress.status(context)?.let(::toMap)
+        AddressCheck.status(context)?.let(::toMap)
 
-    override fun isActive(context: Context): Boolean = UseSenseAddress.isActive(context)
+    override fun isActive(context: Context): Boolean = AddressCheck.isActive(context)
 
     override fun open(activity: Activity, onClosed: (Map<String, Any?>?) -> Unit): Boolean =
-        UseSenseAddress.open(activity) { status -> onClosed(status?.let(::toMap)) }
+        AddressCheck.open(activity) { status -> onClosed(status?.let(::toMap)) }
 
     override fun handleLink(activity: Activity, url: String, apiBaseUrl: String): Boolean =
-        UseSenseAddress.handle(activity, Intent(Intent.ACTION_VIEW, Uri.parse(url)), apiBaseUrl)
+        AddressCheck.handle(activity, Intent(Intent.ACTION_VIEW, Uri.parse(url)), apiBaseUrl)
 
-    override fun handleNotification(intent: Intent): Boolean = UseSenseAddress.handleNotification(intent)
+    override fun handleNotification(intent: Intent): Boolean = AddressCheck.handleNotification(intent)
 
-    override fun stop(context: Context) = UseSenseAddress.stop(context)
+    override fun stop(context: Context) = AddressCheck.stop(context)
 
-    override fun clear(context: Context) = UseSenseAddress.clear(context)
+    override fun clear(context: Context) = AddressCheck.clear(context)
 
     override fun pendingReason(result: FlowRunResult): String? = result.pendingReason
 

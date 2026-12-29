@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.usesense.flutter"
-version = "2.11.1"
+version = "2.12.0"
 
 android {
     namespace = "com.usesense.flutter"
@@ -87,7 +87,7 @@ dependencies {
     // callbacks on the remote enrolment / verification flows.
     // 4.16.1: R8 keep rules (face mesh, Play services, AGP 9 launch crash) and
     // one Flow end screen. Flutter release builds are minified by default.
-    implementation("ai.usesense:sdk:4.16.1")
+    implementation("ai.usesense:sdk:4.17.0")
 
     // NOTE: do NOT declare io.flutter:flutter_embedding_* here. The Flutter
     // Gradle plugin injects it into every plugin subproject at build time
@@ -106,9 +106,7 @@ dependencies {
 // ---------------------------------------------------------------------------
 
 // The first ai.usesense:sdk release with the address module
-// (com.usesense.sdk.address). Set to the next minor after the current pin
-// (4.16.1), so no released version turns it on; the real number follows the
-// native release (RELEASING.md, "Human at Address pins").
+// (ai.usesense:sdk-address).
 val addressModuleMinAndroid = "4.17.0"
 
 fun versionParts(v: String): List<Int> = v.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
@@ -132,9 +130,22 @@ val nativeAndroidPin: String =
 
 // `-Pusesense.addressModule=true` (or false) overrides the pin, for example to
 // build against a local candidate (publishToMavenLocal) before the release.
+// Human at Address is optional: ai.usesense:sdk-address merges location
+// permissions (background location included) into the app, which Play review
+// requires an app to justify. So it is added only when the app's Dart code
+// uses UseSenseAddress (or with the property above), as on iOS.
+val appUsesAddress: Boolean =
+    File(rootProject.projectDir.parentFile, "lib").walkTopDown().any { f ->
+        f.isFile && f.extension == "dart" && f.readText().contains("UseSenseAddress")
+    }
 val addressModule: Boolean =
     (findProperty("usesense.addressModule") as String?)?.toBooleanStrictOrNull()
-        ?: atLeast(nativeAndroidPin, addressModuleMinAndroid)
+        ?: (atLeast(nativeAndroidPin, addressModuleMinAndroid) && appUsesAddress)
+
+// The address module, released with the SDK at the same version.
+if (addressModule) {
+    dependencies { add("implementation", "ai.usesense:sdk-address:$nativeAndroidPin") }
+}
 
 // The current DSL type, not the deprecated `android.sourceSets` accessor: on
 // newer Android Gradle plugins that accessor casts to a removed API type and

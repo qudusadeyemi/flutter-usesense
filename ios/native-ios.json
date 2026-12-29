@@ -1,0 +1,8 @@
+{
+  "version": "4.15.0",
+  "release_url": "https://github.com/qudusadeyemi/usesense-ios-sdk/releases/download/v4.15.0",
+  "sha256": {
+    "UseSenseSDK": "d925150cc129b1a0fd3a0176c2e9b84dc232c734a9c6bac5f1f86fd056b49f43",
+    "UseSenseAddress": "f9929e68eb11e8013972f4cb314b62cbcb12cafda7b38e82d9275029c1d6a4ab"
+  }
+}

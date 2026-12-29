@@ -31,7 +31,7 @@ Add `usesense_flutter` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  usesense_flutter: ^2.11.1
+  usesense_flutter: ^2.12.0
 ```
 
 Then run:
@@ -42,20 +42,15 @@ flutter pub get
 
 ### iOS Setup
 
-The iOS SDK is distributed via CocoaPods. The plugin's podspec declares the dependency automatically. Ensure your `ios/Podfile` targets iOS 16.0+ (the default Flutter `use_frameworks!` is fine):
+The native iOS SDK ships inside this plugin as prebuilt XCFrameworks (pinned by
+version and sha256 in `ios/native-ios.json`), so `pod install` needs nothing
+from CocoaPods Trunk, which stopped taking new versions on 2 December 2026.
+On-device face mesh (MediaPipe) is linked into them: you add nothing for it.
+Ensure your `ios/Podfile` targets iOS 16.0+ (the default `use_frameworks!` is fine):
 
 ```ruby
-source 'https://cdn.cocoapods.org/'
-
 platform :ios, '16.0'
 ```
-
-> **On-device face mesh:** face capture only records frames when face mesh detects
-> a face, so MediaPipe must be linked or the liveness step fails with **"No frames
-> captured."** As of UseSenseSDK 4.4.0 (pinned by this plugin) MediaPipe is
-> vendored and pulled in automatically: you do **not** add `MediaPipeTasksVision`,
-> a `pre_install` Info.plist patch hook, or any linkage change. UseSenseSDK 4.4 is
-> a `static_framework`, so it works under the default `use_frameworks!`.
 
 Add camera and microphone usage descriptions to `ios/Runner/Info.plist`:
 
@@ -418,10 +413,13 @@ plugin pins newer ones).
 
 ## Address checks (Human at Address)
 
-> **Needs the native SDKs with the address module** (Android `ai.usesense:sdk`
-> 4.18.0 and iOS `UseSenseSDK` 4.16.0 are planned; the exact versions follow the
-> native release). With an older native SDK, which this plugin version still
-> pins, every `UseSenseAddress` call is a no-op and never throws:
+> **Added only when you use it.** The address module adds location permissions
+> and APIs your app must justify in store review, so the plugin includes it
+> (Android `ai.usesense:sdk-address`, iOS the `UseSenseAddress` framework) only
+> when your Dart code uses `UseSenseAddress`. Force it with
+> `-Pusesense.addressModule=true|false` (Android) or
+> `USESENSE_ADDRESS_MODULE=1|0 pod install` (iOS). Without it, every
+> `UseSenseAddress` call is a no-op and never throws:
 > `isAvailable()` and `isActive()` are false, `status()` is null, `open()` gives
 > `opened: false`, `setLinkScheme()`, `handleLink()` and `handleNotification()`
 > are false, and `stop()` and `clear()` do nothing. The native launch lines below
@@ -1091,11 +1089,11 @@ Add `NSCameraUsageDescription` to your `Info.plist` with a non-empty description
 
 ### iOS build fails with "Module 'UseSenseSDK' not found"
 
-Run `cd ios && pod install` in your Flutter project. If the issue persists, try `pod repo update` and then `pod install` again.
+Run `cd ios && pod install` in your Flutter project. The plugin downloads its pinned iOS frameworks there when the package does not already carry them (a git or path dependency); check the `pod install` output for a download or checksum error.
 
 ### iOS face step fails with "No frames captured"
 
-The face liveness step records frames only when on-device face mesh (MediaPipe) is linked. MediaPipe is bundled with `UseSenseSDK >= 4.4.0`, so this almost always means the native SDK is below 4.4.0. Fix: ensure the plugin (and therefore `UseSenseSDK >= 4.4.0`) is up to date: `flutter pub upgrade`, then `cd ios && pod install` (try `pod repo update` first if it can't resolve `UseSenseMediaPipe`).
+The face liveness step records frames only when on-device face mesh (MediaPipe) is linked. The plugin's iOS frameworks carry it, so this means an old plugin version: `flutter pub upgrade`, then `cd ios && pod install`.
 
 ### Events not received
 

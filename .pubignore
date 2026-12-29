@@ -1,0 +1,24 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+build/
+pubspec.lock
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# macOS
+.DS_Store
+
+# iOS
+example/ios/Pods/
+example/ios/.symlinks/
+
+# Android
+example/android/.gradle/
+example/android/build/
+
+# Native iOS frameworks: fetched by ios/fetch-ios-frameworks.sh, shipped in
+# the pub package, never committed (this file is .gitignore without that line).
